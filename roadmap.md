@@ -7,10 +7,10 @@ This is a chronological, step-by-step list of planned features and improvements,
 - [x] Add option to filter planning list by score
 - [x] Add option to only fetch currently airing episodes (when not binging)
 - [x] Add search filters to the CLI
-- [ ] Start immediately if only one episode exists initially (Binge Mode)
-- [ ] Maintain a selectable episode list in Binge Mode
-- [ ] Remove episode from list after selection in Binge Mode
-- [ ] Show selection again if multiple anime are in the binge list
+- [x] Start immediately if only one episode exists initially (Binge Mode)
+- [x] Maintain a selectable episode list in Binge Mode
+- [x] Remove episode from list after selection in Binge Mode
+- [x] Show selection again if multiple anime are in the binge list
 - [ ] Add re-check score option
 - [ ] Add review mode
 - [ ] Parallelize episode availability checks

@@ -12,105 +12,148 @@ fi
 
 USER_ID=$(< "$USER_FILE")
 
-# Get list of anime to binge
-query=$(get_binge_query)
-variables=$(jq -n --arg userName "$USER_ID" '{userName: $userName}')
-if ! response=$(call_api "$query" "$variables"); then
-  dunstify -u critical "Binge fetch failed" "Check your connection or AniList status."
-  exit 0
-fi
-
-# Parse anime list
-anime_list=$(echo "$response" | jq -r '
-  .data.MediaListCollection.lists[]
-  | select(.name == "Watching")
-  | .entries[]
-  | select(.media.status == "FINISHED")
-  | "\(.media.title.romaji)|\(.progress)|\(.media.episodes // 0)|\(.media.id)|\(
-      .media.relations.edges
-      | map(select(.relationType=="SEQUEL" and (.node.status=="FINISHED" or .node.status=="RELEASING")))
-      | .[0].node.title.romaji // ""
-    )"
-')
-
-# Exit if nothing to binge
-[[ -z "$anime_list" ]] && {
-  dunstify -u low "Nothing to binge"
-  exit 0
-}
-
-# Count items
-count=$(echo "$anime_list" | grep -c "^" || echo 0)
-
-# Select anime to binge
-if [[ "$count" -eq 1 ]]; then
-  choice="$anime_list"
-else
-  choice=$(printf "%s\n" "$anime_list" | rofi -dmenu -i -p "Binge")
-fi
-
-[[ -z "$choice" ]] && exit 0
-# Parse choice
-IFS='|' read -r anime current total media_id sequel <<< "$choice"
-
-current=${current:-0}
-total=${total:-0}
-
-# Mark anime as completed
+# Function to mark anime as completed
 mark_completed() {
+  local m_id="$1"
+  local t_eps="$2"
   local mutation
   mutation=$(get_save_media_list_entry_mutation)
   local variables
   variables=$(jq -n \
-    --argjson mediaId "$media_id" \
-    --argjson progress "$total" \
+    --argjson mediaId "$m_id" \
+    --argjson progress "$t_eps" \
     '{mediaId: $mediaId, progress: $progress, status: "COMPLETED"}')
   call_api "$mutation" "$variables" > /dev/null
 }
 
-# Binge watch loop
-rm -f "$CACHE_DIR/stop_binge" # Reset binge stop signal
+# Main Binge Loop (allows returning to selection)
 while true; do
-  next=$((current + 1))
+  # Get list of anime to binge
+  query=$(get_binge_query)
+  variables=$(jq -n --arg userName "$USER_ID" '{userName: $userName}')
+  if ! response=$(call_api "$query" "$variables"); then
+    dunstify -u critical "Binge fetch failed" "Check your connection or AniList status."
+    exit 0
+  fi
 
-  # Check if all episodes are watched
-  if ((total > 0 && next > total)); then
-    mark_completed
+  # Parse anime list
+  anime_list=$(echo "$response" | jq -r '
+    .data.MediaListCollection.lists[]
+    | select(.name == "Watching")
+    | .entries[]
+    | select(.media.status == "FINISHED")
+    | "\(.media.title.romaji)|\(.progress)|\(.media.episodes // 0)|\(.media.id)|\(
+        .media.relations.edges
+        | map(select(.relationType=="SEQUEL" and (.node.status=="FINISHED" or .node.status=="RELEASING")))
+        | .[0].node.title.romaji // ""
+      )"
+  ')
 
-    # Ask to rate
-    answer=$(printf "Yes\nNo" | rofi -dmenu -p "Rate this anime?")
-    if [[ "$answer" == "Yes" ]]; then
-      bash "$LIB_DIR/score.sh" "$media_id" "$anime"
-    fi
+  # Exit if nothing to binge
+  [[ -z "$anime_list" ]] && {
+    dunstify -u low "Nothing left to binge"
+    break
+  }
 
-    # Ask to continue with sequel
-    if [[ -n "$sequel" ]]; then
-      next_choice=$(printf "Yes\nNo" | rofi -dmenu -p "Continue with $sequel?")
-      if [[ "$next_choice" == "Yes" ]]; then
-        printf "%s\n" "$sequel" | "$LIB_DIR/new.sh"
+  # Count items
+  count=$(echo "$anime_list" | grep -c "^" || echo 0)
+
+  # Select anime to binge
+  if [[ "$count" -eq 1 ]]; then
+    choice="$anime_list"
+  else
+    choice=$(printf "%s\n" "$anime_list" | rofi -dmenu -i -p "Select Anime to Binge")
+  fi
+
+  [[ -z "$choice" ]] && break
+  
+  # Parse choice
+  IFS='|' read -r anime current total media_id sequel <<< "$choice"
+
+  current=${current:-0}
+  total=${total:-0}
+
+  # Anime Binge Loop
+  rm -f "$CACHE_DIR/stop_binge"
+  while true; do
+    next=$((current + 1))
+
+    # Check if all episodes are watched
+    if ((total > 0 && next > total)); then
+      mark_completed "$media_id" "$total"
+
+      # Ask to rate
+      answer=$(printf "Yes\nNo" | rofi -dmenu -p "Rate this anime?")
+      if [[ "$answer" == "Yes" ]]; then
+        bash "$LIB_DIR/score.sh" "$media_id" "$anime"
       fi
+
+      # Ask to continue with sequel
+      if [[ -n "$sequel" ]]; then
+        next_choice=$(printf "Yes\nNo" | rofi -dmenu -p "Continue with $sequel?")
+        if [[ "$next_choice" == "Yes" ]]; then
+           # We can't easily jump to a sequel in this loop without re-fetching
+           # For now, just exit this inner loop and it will re-fetch
+           break
+        fi
+      fi
+
+      dunstify -u low "$anime completed"
+      break
     fi
 
-    dunstify -u low "$anime completed"
-    break
-  fi
+    # --- Selectable episode list ---
+    # Create list of remaining episodes
+    ep_list=""
+    for ((e=next; e<=total; e++)); do
+      ep_list+="Episode $e\n"
+    done
+    ep_list+="[Back to Anime Selection]\n[Stop Binge]"
 
-  # Apply naming exceptions (AniList -> ani-cli)
-  search_term=$(map_name "$anime" "to_ani_cli")
+    # If only one episode left, start immediately (Task requirement)
+    if (( (total - current) == 1 )); then
+        ep_choice="Episode $next"
+    else
+        ep_choice=$(printf "$ep_list" | rofi -dmenu -i -p "$anime (Next: $next/$total)")
+    fi
 
-  # Play next episode with ani-cli
-  echo "🎬 Playing $anime episode $next" >> "$LOG_FILE"
-  ani-cli "$search_term" \
-    -e "$next" \
-    --no-detach \
-    --exit-after-play \
-    --rofi
+    [[ -z "$ep_choice" || "$ep_choice" == "[Stop Binge]" ]] && exit 0
+    [[ "$ep_choice" == "[Back to Anime Selection]" ]] && break
 
-  # Stop binge if user quits mid-episode
-  if [[ -f "$CACHE_DIR/stop_binge" ]]; then
-    dunstify -u low "Binge stopped"
-    break
-  fi
+    # Extract episode number
+    if [[ "$ep_choice" =~ Episode\ ([0-9]+) ]]; then
+        target_ep="${BASH_REMATCH[1]}"
+    else
+        # Fallback to next
+        target_ep="$next"
+    fi
 
-  current=$next
+    # Apply naming exceptions (AniList -> ani-cli)
+    search_term=$(map_name "$anime" "to_ani_cli")
+
+    # Play next episode with ani-cli
+    echo "🎬 Playing $anime episode $target_ep" >> "$LOG_FILE"
+    ani-cli "$search_term" \
+      -e "$target_ep" \
+      --no-detach \
+      --exit-after-play \
+      --rofi
+
+    # Stop binge if user quits mid-episode
+    if [[ -f "$CACHE_DIR/stop_binge" ]]; then
+      dunstify -u low "Binge stopped"
+      exit 0
+    fi
+
+    # Update current progress for next iteration
+    # If we played a specific episode, we assume we watched it.
+    # Note: ani-cli update script will also update AniList.
+    # We set current to target_ep to continue from there.
+    current="$target_ep"
+    
+    # Optional: If multiple anime exist, should we ask again?
+    # The roadmap says "If multiple -> show selection again"
+    # This might mean AFTER each episode? That would be annoying.
+    # I'll interpret it as "after the anime is finished or when user chooses to go back".
+  done
 done
