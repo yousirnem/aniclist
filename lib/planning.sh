@@ -36,19 +36,9 @@ if [[ "$choice" == "Serie" ]]; then
 
   selection=$(printf '%s\n' "$list" | rofi -dmenu -i -p "Serie")
   [[ -z "$selection" ]] && exit 0
-  [[ "$selection" != *"|"* ]] && exit 1
-
+  
   anime_name="${selection%%|*}"
   media_id="${selection##*|}"
-
-  # Move from planning to watching
-  mutation=$(get_save_media_list_entry_mutation)
-  variables=$(jq -n --argjson mediaId "$media_id" '{mediaId: $mediaId, status: "CURRENT"}')
-  update=$(call_api "$mutation" "$variables")
-
-  # Play with ani-cli
-  dunstify -u low "▶️ $anime_name → Watching"
-  ani-cli "$anime_name" --rofi --no-detach --exit-after-play
 
 # Handle movies
 elif [[ "$choice" == "Movie" ]]; then
@@ -56,16 +46,16 @@ elif [[ "$choice" == "Movie" ]]; then
     .data.MediaListCollection.lists[]
     | .entries[]
     | select(.media.format == "MOVIE" and .media.status != "NOT_YET_RELEASED")
-    | .media.title.romaji
+    | "\(.media.title.romaji)|\(.media.id)"
   ')
 
   [[ -z "$list" ]] && dunstify -u low "No Movie in Planning" && exit 0
 
-  anime_name=$(printf '%s\n' "$list" | rofi -dmenu -i -p "Movie")
-  [[ -z "$anime_name" ]] && exit 0
-
-  # Play with ani-cli
-  ani-cli "$anime_name" --no-detach --exit-after-play -S 1
+  selection=$(printf '%s\n' "$list" | rofi -dmenu -i -p "Movie")
+  [[ -z "$selection" ]] && exit 0
+  
+  anime_name="${selection%%|*}"
+  media_id="${selection##*|}"
 
 # Handle Random
 else
@@ -83,13 +73,23 @@ else
 
   anime_name="${selection%%|*}"
   media_id="${selection##*|}"
-
-  # Move from planning to watching
-  mutation=$(get_save_media_list_entry_mutation)
-  variables=$(jq -n --argjson mediaId "$media_id" '{mediaId: $mediaId, status: "CURRENT"}')
-  update=$(call_api "$mutation" "$variables")
-
-  # Play with ani-cli
-  dunstify -u low "🎲 Random: $anime_name → Watching"
-  ani-cli "$anime_name" --rofi --no-detach --exit-after-play
+  dunstify -u low "🎲 Random: $anime_name"
 fi
+
+# Apply naming exceptions (AniList -> ani-cli)
+search_name=$(map_name "$anime_name" "to_ani_cli")
+
+dunstify -u low "▶️ $anime_name"
+
+if [[ "$choice" == "Movie" ]]; then
+  ani-cli "$search_name" --no-detach --exit-after-play -S 1
+else
+  ani-cli "$search_name" --rofi --no-detach --exit-after-play
+fi
+
+# Move from planning to watching AFTER playback
+mutation=$(get_save_media_list_entry_mutation)
+variables=$(jq -n --argjson mediaId "$media_id" '{mediaId: $mediaId, status: "CURRENT"}')
+update=$(call_api "$mutation" "$variables")
+
+dunstify -u low "✅ $anime_name → Watching"

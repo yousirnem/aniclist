@@ -74,11 +74,6 @@ fi
 media_id="${choice%%::*}"
 title="${choice#*::}"
 
-# Set status to WATCHING
-mutation=$(get_save_media_list_entry_mutation)
-variables=$(jq -n --argjson mediaId "$media_id" '{mediaId: $mediaId, status: "CURRENT"}')
-call_api "$mutation" "$variables" > /dev/null
-
 # Apply naming exceptions (AniList -> ani-cli)
 search_name=$(map_name "$title" "to_ani_cli")
 
@@ -87,3 +82,9 @@ echo "🎬 Playing $title (newly added)" >> "$LOG_FILE"
 ani-cli "$search_name" \
   --no-detach \
   --exit-after-play
+
+# Set status to WATCHING AFTER playback
+mutation=$(get_save_media_list_entry_mutation)
+variables=$(jq -n --argjson mediaId "$media_id" '{mediaId: $mediaId, status: "CURRENT"}')
+call_api "$mutation" "$variables" > /dev/null
+dunstify -u low "✅ $title → Watching"

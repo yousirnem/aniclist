@@ -3,7 +3,7 @@
 This is a chronological, step-by-step list of planned features and improvements, ordered from simplest to most complex.
 
 - [x] Add `anilist config` entry point to set options
-- [ ] Update AniList status from "Planning" to "Watching" after the first episode is watched
+- [x] Update AniList status from "Planning" to "Watching" after the first episode is watched
 - [ ] Add option to filter planning list by score
 - [ ] Add option to only fetch currently airing episodes (when not binging)
 - [ ] Add search filters to the CLI
