@@ -24,17 +24,31 @@ query=$(get_media_list_collection_query)
 variables=$(jq -n --arg userName "$USER_ID" --arg status "CURRENT" '{userName: $userName, status: $status}')
 response=$(call_api "$query" "$variables")
 
-# Filter for airing anime
-airing_list=$(echo "$response" | jq -r '
-  .data.MediaListCollection.lists[]
-  | select(.name == "Watching")
-  | .entries[]
-  | select(.media.status == "RELEASING")
-  | "\(.media.title.romaji)|\(.progress)|\(.media.id)"
-')
+# Get only_airing setting
+only_airing=$(get_setting "only_airing" "true")
 
-[[ -z "$airing_list" ]] && {
-  notify-send "No airing anime"
+# Filter for anime to check
+if [[ "$only_airing" == "true" ]]; then
+  # Only airing (RELEASING)
+  watch_list=$(echo "$response" | jq -r '
+    .data.MediaListCollection.lists[]
+    | select(.name == "Watching")
+    | .entries[]
+    | select(.media.status == "RELEASING")
+    | "\(.media.title.romaji)|\(.progress)|\(.media.id)"
+  ')
+else
+  # Include all in Watching list
+  watch_list=$(echo "$response" | jq -r '
+    .data.MediaListCollection.lists[]
+    | select(.name == "Watching")
+    | .entries[]
+    | "\(.media.title.romaji)|\(.progress)|\(.media.id)"
+  ')
+fi
+
+[[ -z "$watch_list" ]] && {
+  notify-send "No anime to watch"
 }
 
 not_released=()
@@ -95,22 +109,14 @@ play_episode() {
   fi
 }
 
-# Iterate through airing anime and try to play the next episode
+# Iterate through anime and try to play the next episode
 while IFS= read -r line; do
+  [[ -z "$line" ]] && continue
   IFS='|' read -r anime last media_id <<<"$line"
   play_episode "$anime" "$last" "$media_id"
-done <<<"$airing_list"
+done <<<"$watch_list"
 
 # Notify about upcoming episodes
 if ((${#not_released[@]})); then
   notify-send "Upcoming episodes" "$(printf "%s\n\n" "${not_released[@]}")"
 fi
-
-# Filter for finished anime in watching list
-finished_list=$(echo "$response" | jq -r '
-  .data.MediaListCollection.lists[]
-  | select(.name == "Watching")
-  | .entries[]
-  | select(.media.status == "FINISHED")
-  | "\(.media.title.romaji)|\(.progress)"
-')
