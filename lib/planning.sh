@@ -23,16 +23,20 @@ query=$(get_media_list_collection_query)
 variables=$(jq -n --arg userName "$USERNAME" '{userName: $userName, status: "PLANNING"}')
 response=$(call_api "$query" "$variables")
 
+# Get min_score from settings
+min_score=$(get_setting "min_score" "0")
+
 # Handle series
 if [[ "$choice" == "Serie" ]]; then
-  list=$(echo "$response" | jq -r '
+  list=$(echo "$response" | jq -r --argjson min_score "$min_score" '
     .data.MediaListCollection.lists[]
     | .entries[]
     | select(.media.format != "MOVIE" and .media.status != "NOT_YET_RELEASED")
+    | select(.media.averageScore >= $min_score)
     | "\(.media.title.romaji)|\(.media.id)"
   ')
 
-  [[ -z "$list" ]] && dunstify -u low "Nothing in Planning" && exit 0
+  [[ -z "$list" ]] && dunstify -u low "Nothing in Planning (min score: $min_score)" && exit 0
 
   selection=$(printf '%s\n' "$list" | rofi -dmenu -i -p "Serie")
   [[ -z "$selection" ]] && exit 0
@@ -42,14 +46,15 @@ if [[ "$choice" == "Serie" ]]; then
 
 # Handle movies
 elif [[ "$choice" == "Movie" ]]; then
-  list=$(echo "$response" | jq -r '
+  list=$(echo "$response" | jq -r --argjson min_score "$min_score" '
     .data.MediaListCollection.lists[]
     | .entries[]
     | select(.media.format == "MOVIE" and .media.status != "NOT_YET_RELEASED")
+    | select(.media.averageScore >= $min_score)
     | "\(.media.title.romaji)|\(.media.id)"
   ')
 
-  [[ -z "$list" ]] && dunstify -u low "No Movie in Planning" && exit 0
+  [[ -z "$list" ]] && dunstify -u low "No Movie in Planning (min score: $min_score)" && exit 0
 
   selection=$(printf '%s\n' "$list" | rofi -dmenu -i -p "Movie")
   [[ -z "$selection" ]] && exit 0
@@ -59,10 +64,11 @@ elif [[ "$choice" == "Movie" ]]; then
 
 # Handle Random
 else
-  list=$(echo "$response" | jq -r '
+  list=$(echo "$response" | jq -r --argjson min_score "$min_score" '
     .data.MediaListCollection.lists[]
     | .entries[]
     | select(.media.status != "NOT_YET_RELEASED")
+    | select(.media.averageScore >= $min_score)
     | "\(.media.title.romaji)|\(.media.id)"
   ')
 
