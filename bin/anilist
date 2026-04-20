@@ -64,6 +64,9 @@ case "${1:-}" in
     auth)
         source "$LIB_DIR/auth.sh"
     ;;
+    config)
+        source "$LIB_DIR/config_cmd.sh"
+    ;;
     new)
         source "$LIB_DIR/new.sh"
     ;;

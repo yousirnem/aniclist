@@ -24,6 +24,45 @@ CLIENT_SECRET=""
 REDIRECT_URI="peace"
 TOKEN_FILE="$DATA_DIR/anilist-token"
 USER_FILE="$DATA_DIR/anilist-user"
+SETTINGS_FILE="$DATA_DIR/settings.json"
 LOG_FILE="$LOGS_DIR/anilist.log"
 NEXT_RELEASE_CHECK_FILE="$CACHE_DIR/next_release_check.ts"
 AIRING_DATA_CACHE_FILE="$CACHE_DIR/airing_data.json"
+
+# --- Settings Management ---
+# Function to get a setting
+get_setting() {
+    local key="$1"
+    local default="${2:-}"
+    if [[ -f "$SETTINGS_FILE" ]]; then
+        local value
+        value=$(jq -r ".$key" "$SETTINGS_FILE")
+        if [[ "$value" == "null" ]]; then
+            echo "$default"
+        else
+            echo "$value"
+        fi
+    else
+        echo "$default"
+    fi
+}
+
+# Function to set a setting
+set_setting() {
+    local key="$1"
+    local value="$2"
+    
+    # Ensure DATA_DIR exists
+    mkdir -p "$DATA_DIR"
+    
+    # Ensure SETTINGS_FILE exists
+    if [[ ! -f "$SETTINGS_FILE" ]]; then
+        echo "{}" > "$SETTINGS_FILE"
+    fi
+    
+    # Update or add the setting
+    local tmp_file
+    tmp_file=$(mktemp)
+    jq --arg key "$key" --arg value "$value" '.[$key] = $value' "$SETTINGS_FILE" > "$tmp_file" && mv "$tmp_file" "$SETTINGS_FILE"
+}
+
