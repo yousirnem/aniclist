@@ -158,9 +158,9 @@ EOF
 # Get query for new search
 get_new_search_query() {
   cat << 'EOF'
-query ($search: String) {
+query ($search: String, $season: MediaSeason, $seasonYear: Int, $genre: String, $format: MediaFormat) {
   Page(perPage: 10) {
-    media(search: $search, type: ANIME) {
+    media(search: $search, season: $season, seasonYear: $seasonYear, genre: $genre, format: $format, type: ANIME) {
       id
       title {
         romaji

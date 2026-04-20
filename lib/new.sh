@@ -9,20 +9,91 @@ if [[ ! -f "$TOKEN_FILE" ]]; then
   bash "$LIB_DIR/auth.sh" || exit 1
 fi
 
-# Search input
-options="Search
-Recommendations"
-choice=$(echo "$options" | rofi -dmenu -i -p "Choose an option")
+# Variables for filters
+search=""
+season=""
+year=""
+genre=""
+format=""
+choice=""
+
+# Parse arguments
+args=("$@")
+i=1 # Start from 1 because $0 is new when sourced? No, wait. 
+# In bin/anilist: source "$LIB_DIR/new.sh"
+# So positional parameters of the parent are available.
+# $1 is "new"
+
+while [[ $i -lt $# ]]; do
+  case "${args[$i]}" in
+    search)
+      choice="Search"
+      ;;
+    recommendations)
+      choice="Recommendations"
+      ;;
+    --year)
+      ((i++))
+      year="${args[$i]}"
+      ;;
+    --season)
+      ((i++))
+      season="${args[$i]}"
+      ;;
+    --genre)
+      ((i++))
+      genre="${args[$i]}"
+      ;;
+    --format)
+      ((i++))
+      format="${args[$i]}"
+      ;;
+    *)
+      if [[ -z "$choice" ]]; then
+        # Default to search if first arg is not a command
+        choice="Search"
+        search="${args[$i]}"
+      else
+        search="$search ${args[$i]}"
+      fi
+      ;;
+  esac
+  ((i++))
+done
+
+# If no choice made via args, ask via rofi
+if [[ -z "$choice" ]]; then
+  options="Search\nRecommendations"
+  choice=$(echo -e "$options" | rofi -dmenu -i -p "Choose an option")
+fi
 
 [ -z "$choice" ] && exit 0
 
 if [[ "$choice" == "Search" ]]; then
-  search=$(rofi -dmenu -i -p "Search anime")
-  [ -z "$search" ] && exit 0
+  # If search term was not provided in arguments
+  if [[ -z "$search" && -z "$year" && -z "$season" && -z "$genre" && -z "$format" ]]; then
+    search=$(rofi -dmenu -i -p "Search anime")
+    [ -z "$search" ] && exit 0
+  fi
 
   # AniList search query
   query=$(get_new_search_query)
-  variables=$(jq -n --arg s "$search" '{search: $s}')
+  
+  # Build variables JSON with jq
+  variables=$(jq -n \
+    --arg s "$search" \
+    --arg sn "$season" \
+    --argjson y "${year:-null}" \
+    --arg g "$genre" \
+    --arg f "$format" \
+    '{
+      search: (if $s == "" then null else $s end),
+      season: (if $sn == "" then null else $sn end),
+      seasonYear: $y,
+      genre: (if $g == "" then null else $g end),
+      format: (if $f == "" then null else $f end)
+    }')
+    
   response=$(call_api "$query" "$variables")
 
   # Parse results
@@ -57,13 +128,13 @@ fi
 
 count="${#results[@]}"
 
-[ "$count" -eq 0 ] && {
+if [ "$count" -eq 0 ]; then
   dunstify -u low "AniList" "No results found"
   exit 1
-}
+fi
 
-# Auto-pick if only 1 result
-if [ "$count" -eq 1 ]; then
+# Auto-pick if only 1 result and search was via CLI
+if [ "$count" -eq 1 ] && [[ -n "$search" || -n "$year" || -n "$season" || -n "$genre" || -n "$format" ]]; then
   choice="${results[0]}"
 else
   choice=$(printf "%s\n" "${results[@]}" | rofi -dmenu -i -p "Choose anime")

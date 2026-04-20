@@ -6,7 +6,7 @@ This is a chronological, step-by-step list of planned features and improvements,
 - [x] Update AniList status from "Planning" to "Watching" after the first episode is watched
 - [x] Add option to filter planning list by score
 - [x] Add option to only fetch currently airing episodes (when not binging)
-- [ ] Add search filters to the CLI
+- [x] Add search filters to the CLI
 - [ ] Start immediately if only one episode exists initially (Binge Mode)
 - [ ] Maintain a selectable episode list in Binge Mode
 - [ ] Remove episode from list after selection in Binge Mode
