@@ -124,8 +124,20 @@ if [[ $# -ge 1 && "$1" =~ ^[0-9]+$ ]]; then
 fi
 
 # ------------------------------------------------------------------
-# Batch mode: score completed anime with score == 0
+# Batch mode: determine if we should re-check all or just pending
 # ------------------------------------------------------------------
+
+mode="${2:-pending}" # If called via anilist score recheck, $2 is recheck
+
+if [[ "$mode" == "pending" ]]; then
+  # Ask if user wants to recheck all
+  choice=$(printf "Pending\nAll" | rofi -dmenu -i -p "Rate which anime?")
+  if [[ "$choice" == "All" ]]; then
+    mode="all"
+  elif [[ -z "$choice" ]]; then
+    exit 0
+  fi
+fi
 
 variables=$(jq -n \
   --arg userName "$USERNAME" \
@@ -134,14 +146,25 @@ variables=$(jq -n \
 
 response=$(call_api "$MEDIA_LIST_QUERY" "$variables")
 
-completed_list=$(echo "$response" | jq -r '
-  .data.MediaListCollection.lists[]
-  | .entries[]
-  | select(.score == 0)
-  | "\(.media.title.romaji)|\(.media.id)"
-' || true)
+if [[ "$mode" == "all" ]]; then
+  completed_list=$(echo "$response" | jq -r '
+    .data.MediaListCollection.lists[]
+    | .entries[]
+    | "\(.media.title.romaji)|\(.media.id)|\(.score)"
+  ' || true)
+else
+  completed_list=$(echo "$response" | jq -r '
+    .data.MediaListCollection.lists[]
+    | .entries[]
+    | select(.score == 0)
+    | "\(.media.title.romaji)|\(.media.id)|\(.score)"
+  ' || true)
+fi
 
-[[ -z "$completed_list" ]] && exit 0
+[[ -z "$completed_list" ]] && {
+  dunstify -u low "AniList" "No anime to score in $mode mode"
+  exit 0
+}
 
 shuffled_list=$(printf "%s\n" "$completed_list" | shuf)
 
@@ -149,14 +172,17 @@ while IFS= read -r entry; do
   [[ -z "$entry" ]] && continue
 
   anime_name="${entry%%|*}"
-  media_id="${entry##*|}"
+  rest="${entry#*|}"
+  media_id="${rest%%|*}"
+  current_score="${rest##*|}"
 
   score_input=$(
     printf "\n" |
-      rofi -dmenu -location 2 -i -p "$anime_name" \
+      rofi -dmenu -location 2 -i -p "$anime_name (Current: $current_score) — $score_prompt" \
         -theme-str 'window { height: 120px; } listview { lines: 1; }'
   )
 
+  [[ -z "$score_input" ]] && continue
   [[ "$score_input" =~ $score_regex ]] || continue
 
   variables=$(jq -n \

@@ -11,7 +11,7 @@ This is a chronological, step-by-step list of planned features and improvements,
 - [x] Maintain a selectable episode list in Binge Mode
 - [x] Remove episode from list after selection in Binge Mode
 - [x] Show selection again if multiple anime are in the binge list
-- [ ] Add re-check score option
+- [x] Add re-check score option
 - [ ] Add review mode
 - [ ] Parallelize episode availability checks
 - [ ] Parallelize released episode search
