@@ -82,6 +82,9 @@ case "${1:-}" in
     score)
         source "$LIB_DIR/score.sh"
     ;;
+    review)
+        source "$LIB_DIR/review.sh"
+    ;;
     waybar)
         source "$LIB_DIR/waybar.sh"
     ;;

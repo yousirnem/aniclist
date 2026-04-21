@@ -1,0 +1,32 @@
+# Waybar Configuration (config)
+# Add "custom/anilist" to your modules list, then add this block:
+
+"custom/anilist": {
+    "format": "{}",
+    "return-type": "json",
+    "exec": "anilist waybar",
+    "interval": 300,
+    "on-click": "anilist watching",
+    "on-click-right": "anilist binge",
+    "tooltip": true
+},
+
+# Style Configuration (style.css)
+# You can customize the look of the module here:
+
+#custom-anilist {
+    background: #02a9ff;
+    color: #ffffff;
+    padding: 0 10px;
+    margin: 0 5px;
+    border-radius: 10px;
+}
+
+#custom-anilist.airing {
+    background: #02a9ff;
+}
+
+#custom-anilist.none {
+    background: #333333;
+    color: #888888;
+}

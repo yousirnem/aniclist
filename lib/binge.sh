@@ -103,16 +103,68 @@ while true; do
     fi
 
     # --- Selectable episode list ---
-    # Create list of remaining episodes
+    # Create list of remaining episodes with parallel availability check
+    search_term=$(map_name "$anime" "to_ani_cli")
     ep_list=""
+    
+    # Check next 10 episodes in parallel
+    check_limit=10
+    end_check=$((next + check_limit - 1))
+    (( end_check > total )) && end_check=$total
+
+    RESULTS_FILE=$(mktemp)
+    trap 'rm -f "$RESULTS_FILE"' EXIT
+
+    check_ep() {
+      local ep="$1"
+      if ANI_CLI_PLAYER=true ani-cli "$search_term" -e "$ep" --no-detach --exit-after-play -S 1 >/dev/null 2>&1; then
+        echo "$ep|READY" >> "$RESULTS_FILE"
+      else
+        echo "$ep|NOT_READY" >> "$RESULTS_FILE"
+      fi
+    }
+
+    echo "Checking availability for next episodes..."
+    for ((e=next; e<=end_check; e++)); do
+      check_ep "$e" &
+    done
+    wait
+
+    # Gather results into an associative array (or just a sorted list for simple bash)
+    declare -A ep_status
+    while IFS='|' read -r ep status; do
+      ep_status["$ep"]="$status"
+    done < "$RESULTS_FILE"
+
     for ((e=next; e<=total; e++)); do
-      ep_list+="Episode $e\n"
+      if [[ -n "${ep_status[$e]:-}" ]]; then
+        if [[ "${ep_status[$e]}" == "READY" ]]; then
+          ep_list+="Episode $e (Ready)\n"
+        else
+          ep_list+="Episode $e (Not found)\n"
+        fi
+      else
+        ep_list+="Episode $e\n"
+      fi
     done
     ep_list+="[Back to Anime Selection]\n[Stop Binge]"
 
-    # If only one episode left, start immediately (Task requirement)
-    if (( (total - current) == 1 )); then
-        ep_choice="Episode $next"
+    # Determine if we should auto-play the next episode
+    AUTO_PLAY_NEXT=$(get_setting "binge_auto_play_next" "false")
+
+    # If only one episode left or auto-play is enabled, start immediately
+    if [[ "$AUTO_PLAY_NEXT" == "true" || $((total - current)) -eq 1 ]]; then
+        # Even if only one, we already checked it above
+        if [[ "${ep_status[$next]:-}" == "NOT_READY" ]]; then
+            dunstify "Episode $next not found on provider"
+            if [[ "$AUTO_PLAY_NEXT" == "true" ]]; then
+                ep_choice="[Back to Anime Selection]"
+            else
+                ep_choice=$(printf "$ep_list" | rofi -dmenu -i -p "$anime (Next: $next/$total)")
+            fi
+        else
+            ep_choice="Episode $next"
+        fi
     else
         ep_choice=$(printf "$ep_list" | rofi -dmenu -i -p "$anime (Next: $next/$total)")
     fi

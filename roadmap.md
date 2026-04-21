@@ -9,30 +9,26 @@ This is a chronological, step-by-step list of planned features and improvements,
 - [x] Add search filters to the CLI
 - [x] Start immediately if only one episode exists initially (Binge Mode)
 - [x] Maintain a selectable episode list in Binge Mode
+- [x] Add auto-play next chapter option in Binge Mode
 - [x] Remove episode from list after selection in Binge Mode
 - [x] Show selection again if multiple anime are in the binge list
 - [x] Add re-check score option
-- [ ] Add review mode
-- [ ] Parallelize episode availability checks
-- [ ] Parallelize released episode search
-- [ ] Parallel fetch of available episodes (Binge Mode)
-- [ ] Sort upcoming releases by closest time
-- [ ] Implement Background mode: Notify when new episode releases
-- [ ] Implement Background mode: Option to autoplay when ready / do not autoplay
-- [ ] Play opening/ending only once per session
-- [ ] Add optional adult provider (Private mode)
+- [x] Add review mode
+- [x] Parallelize episode availability checks
+- [x] Parallelize released episode search
+- [x] Parallel fetch of available episodes (Binge Mode)
+- [x] Sort upcoming releases by closest time
 - [ ] Fetch recommendations in "new" command
-- [ ] Fetch current + upcoming seasons
-- [ ] Detect inactivity (mark as dropped/paused)
-- [ ] Implement total daily playtime limiter
-- [ ] Implement countdown delay before autoplay
+- [ ] Fetch current season to allow starting to watch and upcoming seasons to allow for planing 
+- [ ] Allow an entry to allow changing the status from the anime to paused or dropped, and viceversa. fetch the pause/drop anime to watching again
+- [ ] Measure the time spent per day and allow a limiter
 - [ ] Add Discord RPC support (title, playback time, sync status)
-- [ ] Handle partial airing (anime releasing in parts)
-- [ ] Support complex watch order (pre-fetched list like ani-cli)
 - [ ] Netflix-style transitions: Preload next chapter and play next chapter countdown
+- [ ] Implement countdown delay before autoplay
 - [ ] Netflix-style transitions: Skip countdown (intro/ending) using cached timings
 - [ ] Netflix-style transitions: Option to cancel via media controls
 - [ ] Netflix-style transitions: Fallback to manual skip time marking and DB upload
+- [ ] Play opening/ending only once per session
 - [ ] Add HUD for skip timing adjustments
+- [ ] Support complex watch order (pre-fetched list like ani-cli)
 - [ ] Add on-screen comments (Japanese-style)
-- [ ] Implement advanced watch order UI

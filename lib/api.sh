@@ -292,6 +292,17 @@ get_next_airing_episode() {
 }
 
 
+# Get mutation for saving review
+get_save_review_mutation() {
+  cat << 'EOF'
+mutation ($mediaId: Int, $body: String, $summary: String, $score: Int, $private: Boolean) {
+  SaveReview(mediaId: $mediaId, body: $body, summary: $summary, score: $score, private: $private) {
+    id
+  }
+}
+EOF
+}
+
 # Get query for media by ID
 get_media_by_id_query() {
   cat << 'EOF2'
@@ -306,4 +317,28 @@ query ($id: Int) {
   }
 }
 EOF2
+}
+
+get_unwatched_airing_query() {
+  cat << 'INNER_EOF'
+query ($userName: String) {
+  MediaListCollection(userName: $userName, type: ANIME, status_in: [CURRENT]) {
+    lists {
+      entries {
+        progress
+        media {
+          title {
+            romaji
+          }
+          status
+          episodes
+          nextAiringEpisode {
+            episode
+          }
+        }
+      }
+    }
+  }
+}
+INNER_EOF
 }
