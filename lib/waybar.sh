@@ -20,10 +20,9 @@ WAYBAR_CACHE_FILE="$CACHE_DIR/waybar_unwatched.json"
 response=$(call_api "$query" "$variables" 2>/dev/null || echo "{}")
 
 if [[ "$(echo "$response" | jq -r '.data // empty')" != "" ]]; then
-    parsed_data=$(echo "$response" | jq -c '
+    all_data=$(echo "$response" | jq -c '
       [
         .data.MediaListCollection.lists[].entries[]? // empty
-        | select(.media.status == "RELEASING")
         | . as $entry
         | (
             if .media.nextAiringEpisode != null then
@@ -37,6 +36,7 @@ if [[ "$(echo "$response" | jq -r '.data // empty')" != "" ]]; then
         | ($total_aired - .progress) as $available
         | {
             title: .media.title.romaji,
+            status: .media.status,
             available: $available,
             next_episode: (.progress + 1),
             airing_at: (.media.nextAiringEpisode.airingAt // null)
@@ -44,25 +44,36 @@ if [[ "$(echo "$response" | jq -r '.data // empty')" != "" ]]; then
       ]
     ')
     
-    echo "$parsed_data" > "$WAYBAR_CACHE_FILE"
+    echo "$all_data" > "$WAYBAR_CACHE_FILE"
 else
     # Fallback to cache if API fails
-    parsed_data=$(cat "$WAYBAR_CACHE_FILE" 2>/dev/null || echo "[]")
+    all_data=$(cat "$WAYBAR_CACHE_FILE" 2>/dev/null || echo "[]")
 fi
 
-available_data=$(echo "$parsed_data" | jq -c '[.[] | select(.available > 0)]')
+releasing_data=$(echo "$all_data" | jq -c '[.[] | select(.status == "RELEASING")]')
+available_data=$(echo "$releasing_data" | jq -c '[.[] | select(.available > 0)]')
 COUNT=$(echo "$available_data" | jq 'length')
+
+binge_data=$(echo "$all_data" | jq -c '[.[] | select(.status == "FINISHED" and .available > 0)]')
+BINGE_COUNT=$(echo "$binge_data" | jq 'length')
+BINGE_TEXT=""
+if [[ "$BINGE_COUNT" -eq 1 ]]; then
+    b_title=$(echo "$binge_data" | jq -r '.[0].title')
+    b_ep=$(echo "$binge_data" | jq -r '.[0].next_episode')
+    BINGE_TEXT="\n\n󰚺 Binging: $b_title [Ep $b_ep]"
+fi
 
 if [[ "$COUNT" -eq 0 ]]; then
     NOW_TS=$(date +%s)
-    closest=$(echo "$parsed_data" | jq -r --argjson now "$NOW_TS" '
+    closest=$(echo "$releasing_data" | jq -r --argjson now "$NOW_TS" '
         [ .[] | select(.airing_at != null and .airing_at > $now) ]
         | sort_by(.airing_at)
         | .[0] // empty
     ')
     
     if [[ -z "$closest" ]]; then
-        echo '{"text": "󰦲", "tooltip": "No airing episodes ready to watch", "class": "none"}'
+        TOOLTIP="No airing episodes ready to watch${BINGE_TEXT}"
+        echo "{\"text\": \"󰦲\", \"tooltip\": \"$TOOLTIP\", \"class\": \"none\"}"
     else
         c_title=$(echo "$closest" | jq -r '.title')
         c_ep=$(echo "$closest" | jq -r '.next_episode')
@@ -71,7 +82,7 @@ if [[ "$COUNT" -eq 0 ]]; then
         c_rem_fmt=$(format_duration "$c_rem")
         
         # Determine how many total upcoming we have (optional but good for tooltip)
-        TOOLTIP="No episodes ready.\nNext: $c_title [Ep $c_ep] in $c_rem_fmt"
+        TOOLTIP="No episodes ready.\nNext: $c_title [Ep $c_ep] in $c_rem_fmt${BINGE_TEXT}"
         echo "{\"text\": \"󰦲\", \"tooltip\": \"$TOOLTIP\", \"class\": \"none\"}"
     fi
     exit 0
@@ -103,4 +114,4 @@ else
     TEXT="$TITLE [$AVAILABLE eps available]"
 fi
 
-echo "{\"text\": \"$TEXT\", \"tooltip\": \"$TOOLTIP\", \"class\": \"airing\"}"
+echo "{\"text\": \"$TEXT\", \"tooltip\": \"$TOOLTIP${BINGE_TEXT}\", \"class\": \"airing\"}"
