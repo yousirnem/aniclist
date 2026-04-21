@@ -2,6 +2,7 @@
 set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/utils.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/api.sh"
 
 if [[ ! -f "$USER_FILE" ]] || [[ ! -f "$TOKEN_FILE" ]]; then
@@ -34,11 +35,11 @@ if [[ "$(echo "$response" | jq -r '.data // empty')" != "" ]]; then
             end
           ) as $total_aired
         | ($total_aired - .progress) as $available
-        | select($available > 0)
         | {
             title: .media.title.romaji,
             available: $available,
-            next_episode: (.progress + 1)
+            next_episode: (.progress + 1),
+            airing_at: (.media.nextAiringEpisode.airingAt // null)
           }
       ]
     ')
@@ -49,14 +50,34 @@ else
     parsed_data=$(cat "$WAYBAR_CACHE_FILE" 2>/dev/null || echo "[]")
 fi
 
-COUNT=$(echo "$parsed_data" | jq 'length')
+available_data=$(echo "$parsed_data" | jq -c '[.[] | select(.available > 0)]')
+COUNT=$(echo "$available_data" | jq 'length')
 
 if [[ "$COUNT" -eq 0 ]]; then
-    echo '{"text": "󰦲", "tooltip": "No airing episodes ready to watch", "class": "none"}'
+    NOW_TS=$(date +%s)
+    closest=$(echo "$parsed_data" | jq -r --argjson now "$NOW_TS" '
+        [ .[] | select(.airing_at != null and .airing_at > $now) ]
+        | sort_by(.airing_at)
+        | .[0] // empty
+    ')
+    
+    if [[ -z "$closest" ]]; then
+        echo '{"text": "󰦲", "tooltip": "No airing episodes ready to watch", "class": "none"}'
+    else
+        c_title=$(echo "$closest" | jq -r '.title')
+        c_ep=$(echo "$closest" | jq -r '.next_episode')
+        c_air=$(echo "$closest" | jq -r '.airing_at')
+        c_rem=$((c_air - NOW_TS))
+        c_rem_fmt=$(format_duration "$c_rem")
+        
+        # Determine how many total upcoming we have (optional but good for tooltip)
+        TOOLTIP="No episodes ready.\nNext: $c_title [Ep $c_ep] in $c_rem_fmt"
+        echo "{\"text\": \"󰦲\", \"tooltip\": \"$TOOLTIP\", \"class\": \"none\"}"
+    fi
     exit 0
 fi
 
-NEXT=$(echo "$parsed_data" | jq -r '.[0]')
+NEXT=$(echo "$available_data" | jq -r '.[0]')
 TITLE=$(echo "$NEXT" | jq -r '.title')
 AVAILABLE=$(echo "$NEXT" | jq -r '.available')
 NEXT_EP=$(echo "$NEXT" | jq -r '.next_episode')
@@ -71,7 +92,7 @@ while read -r row; do
     else
         TOOLTIP+="- $t [$a eps available]\n"
     fi
-done < <(echo "$parsed_data" | jq -c '.[]')
+done < <(echo "$available_data" | jq -c '.[]')
 
 # Remove trailing \n
 TOOLTIP="${TOOLTIP%\\n}"

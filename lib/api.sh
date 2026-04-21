@@ -334,6 +334,7 @@ query ($userName: String) {
           episodes
           nextAiringEpisode {
             episode
+            airingAt
           }
         }
       }
