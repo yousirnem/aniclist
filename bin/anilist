@@ -76,6 +76,12 @@ case "${1:-}" in
     watching)
         source "$LIB_DIR/watching.sh"
     ;;
+    paused)
+        STATUS_FILTER="PAUSED" source "$LIB_DIR/list_status.sh"
+    ;;
+    dropped)
+        STATUS_FILTER="DROPPED" source "$LIB_DIR/list_status.sh"
+    ;;
     binge)
         source "$LIB_DIR/binge.sh"
     ;;

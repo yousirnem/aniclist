@@ -69,6 +69,8 @@ update=$(call_api "$mutation" "$variables")
 # Notify user of the result
 if echo "$update" | jq -e '.data.SaveMediaListEntry' > /dev/null; then
   dunstify "✅ $title → Ep. $new_progress"
+  # Invalidate Waybar cache
+  rm -f "$CACHE_DIR/waybar_unwatched.json"
 else
   dunstify "❌ Error updating $title"
 fi

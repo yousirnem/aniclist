@@ -22,7 +22,8 @@ chmod +x "$REPO_ROOT/bin/anilist"
 ln -sf "$REPO_ROOT/bin/anilist" "$BIN_DIR/anilist"
 
 # 2.1 Ensure other scripts are executable if needed
-chmod +x "$REPO_ROOT/lib/wait_for_episode.sh"
+chmod +x "$REPO_ROOT/lib/preload.sh"
+chmod +x "$REPO_ROOT/lib/discord_rpc.py"
 chmod +x "$REPO_ROOT/install.sh"
 
 # 3. Symlink the desktop file

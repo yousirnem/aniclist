@@ -63,11 +63,35 @@ done
 
 # If no choice made via args, ask via rofi
 if [[ -z "$choice" ]]; then
-  options="Search\nRecommendations"
+  options="Search\nRecommendations\nCurrent Season\nUpcoming Season"
   choice=$(echo -e "$options" | rofi -dmenu -i -p "Choose an option")
 fi
 
 [ -z "$choice" ] && exit 0
+
+if [[ "$choice" == "Current Season" || "$choice" == "Upcoming Season" ]]; then
+  month=$(date +%m)
+  year=$(date +%Y)
+  
+  # Determine current season
+  if [[ "$month" =~ ^(01|02|03)$ ]]; then current_season="WINTER"
+  elif [[ "$month" =~ ^(04|05|06)$ ]]; then current_season="SPRING"
+  elif [[ "$month" =~ ^(07|08|09)$ ]]; then current_season="SUMMER"
+  else current_season="FALL"; fi
+
+  if [[ "$choice" == "Current Season" ]]; then
+    season="$current_season"
+  else
+    # Determine upcoming season
+    case "$current_season" in
+      WINTER) season="SPRING" ;;
+      SPRING) season="SUMMER" ;;
+      SUMMER) season="FALL" ;;
+      FALL) season="WINTER"; year=$((year + 1)) ;;
+    esac
+  fi
+  choice="Search" # Re-use Search logic with the determined season/year
+fi
 
 if [[ "$choice" == "Search" ]]; then
   # If search term was not provided in arguments
@@ -150,6 +174,9 @@ search_name=$(map_name "$title" "to_ani_cli")
 
 # Play with ani-cli
 echo "🎬 Playing $title (newly added)" >> "$LOG_FILE"
+export ANILIST_ID="$media_id"
+export ANILIST_EPISODE="1"
+export ANILIST_NAME="$title"
 ani-cli "$search_name" \
   --no-detach \
   --exit-after-play
@@ -159,3 +186,4 @@ mutation=$(get_save_media_list_entry_mutation)
 variables=$(jq -n --argjson mediaId "$media_id" '{mediaId: $mediaId, status: "CURRENT"}')
 call_api "$mutation" "$variables" > /dev/null
 dunstify -u low "✅ $title → Watching"
+rm -f "$CACHE_DIR/waybar_unwatched.json"

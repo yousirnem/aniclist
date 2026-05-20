@@ -99,3 +99,4 @@ variables=$(jq -n --argjson mediaId "$media_id" '{mediaId: $mediaId, status: "CU
 update=$(call_api "$mutation" "$variables")
 
 dunstify -u low "✅ $anime_name → Watching"
+rm -f "$CACHE_DIR/waybar_unwatched.json"

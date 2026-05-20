@@ -11,59 +11,86 @@ if [[ ! -f "$USER_FILE" ]] || [[ ! -f "$TOKEN_FILE" ]]; then
 fi
 
 USER_ID=$(< "$USER_FILE")
-query=$(get_unwatched_airing_query)
-variables=$(jq -n --arg userName "$USER_ID" '{userName: $userName}')
-
 WAYBAR_CACHE_FILE="$CACHE_DIR/waybar_unwatched.json"
+CACHE_DURATION=300 # 5 minutes
 
-# We suppress stderr so Waybar doesn't fail if the API call prints logs or fails (e.g. offline)
-response=$(call_api "$query" "$variables" 2>/dev/null || echo "{}")
+USE_CACHE=false
+if [[ -f "$WAYBAR_CACHE_FILE" ]]; then
+    LAST_MOD=$(stat -c %Y "$WAYBAR_CACHE_FILE")
+    NOW=$(date +%s)
+    if (( NOW - LAST_MOD < CACHE_DURATION )); then
+        USE_CACHE=true
+    fi
+fi
 
-if [[ "$(echo "$response" | jq -r '.data // empty')" != "" ]]; then
-    all_data=$(echo "$response" | jq -c '
-      [
-        .data.MediaListCollection.lists[].entries[]? // empty
-        | . as $entry
-        | (
-            if .media.nextAiringEpisode != null then
-              .media.nextAiringEpisode.episode - 1
-            elif .media.episodes != null then
-              .media.episodes
-            else
-              0
-            end
-          ) as $total_aired
-        | ($total_aired - .progress) as $available
-        | {
-            title: .media.title.romaji,
-            status: .media.status,
-            available: $available,
-            next_episode: (.progress + 1),
-            airing_at: (.media.nextAiringEpisode.airingAt // null)
-          }
-      ]
-    ')
-    
-    echo "$all_data" > "$WAYBAR_CACHE_FILE"
-else
-    # Fallback to cache if API fails
+if [[ "$USE_CACHE" == "true" ]]; then
     all_data=$(cat "$WAYBAR_CACHE_FILE" 2>/dev/null || echo "[]")
+else
+    query=$(get_unwatched_airing_query)
+    variables=$(jq -n --arg userName "$USER_ID" '{userName: $userName}')
+
+    # We suppress stderr so Waybar doesn't fail if the API call prints logs or fails (e.g. offline)
+    response=$(call_api "$query" "$variables" 2>/dev/null || echo "{}")
+
+    if [[ "$(echo "$response" | jq -r '.data // empty')" != "" ]]; then
+        all_data=$(echo "$response" | jq -c '
+          [
+            .data.MediaListCollection.lists[].entries[]? // empty
+            | . as $entry
+            | (
+                if .media.nextAiringEpisode != null then
+                  .media.nextAiringEpisode.episode - 1
+                elif .media.episodes != null then
+                  .media.episodes
+                else
+                  0
+                end
+              ) as $total_aired
+            | ($total_aired - .progress) as $available
+            | {
+                title: .media.title.romaji,
+                status: .media.status,
+                available: $available,
+                next_episode: (.progress + 1),
+                airing_at: (.media.nextAiringEpisode.airingAt // null)
+              }
+          ]
+        ')
+        
+        echo "$all_data" > "$WAYBAR_CACHE_FILE"
+    else
+        # Fallback to cache if API fails
+        all_data=$(cat "$WAYBAR_CACHE_FILE" 2>/dev/null || echo "[]")
+    fi
 fi
 
 releasing_data=$(echo "$all_data" | jq -c '[.[] | select(.status == "RELEASING")]')
-available_data=$(echo "$releasing_data" | jq -c '[.[] | select(.available > 0)]')
-COUNT=$(echo "$available_data" | jq 'length')
+potential_available_data=$(echo "$releasing_data" | jq -c '[.[] | select(.available > 0)]')
 
+available_data="$potential_available_data"
+COUNT=$(echo "$available_data" | jq 'length')
+TOTAL_AVAILABLE=$(echo "$available_data" | jq '[.[].available] | add // 0')
+
+# Check availability for BINGE
 binge_data=$(echo "$all_data" | jq -c '[.[] | select(.status == "FINISHED" and .available > 0)]')
 BINGE_COUNT=$(echo "$binge_data" | jq 'length')
 BINGE_TEXT=""
-if [[ "$BINGE_COUNT" -eq 1 ]]; then
-    b_title=$(echo "$binge_data" | jq -r '.[0].title')
-    b_ep=$(echo "$binge_data" | jq -r '.[0].next_episode')
-    BINGE_TEXT="\n\n󰚺 Binging: $b_title [Ep $b_ep]"
+if [[ "$BINGE_COUNT" -gt 0 ]]; then
+    BINGE_TEXT="\n\n󰚺 Binging ready:\n"
+    while read -r row; do
+        bt=$(echo "$row" | jq -r '.title')
+        be=$(echo "$row" | jq -r '.next_episode')
+        ba=$(echo "$row" | jq -r '.available')
+        if [[ "$ba" -eq 1 ]]; then
+            BINGE_TEXT+="- $bt [Ep $be]\n"
+        else
+            BINGE_TEXT+="- $bt [$ba eps available]\n"
+        fi
+    done < <(echo "$binge_data" | jq -c '.[]')
+    BINGE_TEXT="${BINGE_TEXT%\\n}"
 fi
 
-if [[ "$COUNT" -eq 0 ]]; then
+if [[ "$TOTAL_AVAILABLE" -eq 0 ]]; then
     NOW_TS=$(date +%s)
     closest=$(echo "$releasing_data" | jq -r --argjson now "$NOW_TS" '
         [ .[] | select(.airing_at != null and .airing_at > $now) ]
@@ -73,7 +100,7 @@ if [[ "$COUNT" -eq 0 ]]; then
     
     if [[ -z "$closest" ]]; then
         TOOLTIP="No airing episodes ready to watch${BINGE_TEXT}"
-        echo "{\"text\": \"󰦲\", \"tooltip\": \"$TOOLTIP\", \"class\": \"none\"}"
+        echo "{\"text\": \"0\", \"tooltip\": \"$TOOLTIP\", \"class\": \"none\"}"
     else
         c_title=$(echo "$closest" | jq -r '.title')
         c_ep=$(echo "$closest" | jq -r '.next_episode')
@@ -83,15 +110,10 @@ if [[ "$COUNT" -eq 0 ]]; then
         
         # Determine how many total upcoming we have (optional but good for tooltip)
         TOOLTIP="No episodes ready.\nNext: $c_title [Ep $c_ep] in $c_rem_fmt${BINGE_TEXT}"
-        echo "{\"text\": \"󰦲\", \"tooltip\": \"$TOOLTIP\", \"class\": \"none\"}"
+        echo "{\"text\": \"0\", \"tooltip\": \"$TOOLTIP\", \"class\": \"none\"}"
     fi
     exit 0
 fi
-
-NEXT=$(echo "$available_data" | jq -r '.[0]')
-TITLE=$(echo "$NEXT" | jq -r '.title')
-AVAILABLE=$(echo "$NEXT" | jq -r '.available')
-NEXT_EP=$(echo "$NEXT" | jq -r '.next_episode')
 
 TOOLTIP="󰕧 Ready to watch:\n"
 while read -r row; do
@@ -108,10 +130,4 @@ done < <(echo "$available_data" | jq -c '.[]')
 # Remove trailing \n
 TOOLTIP="${TOOLTIP%\\n}"
 
-if [[ "$AVAILABLE" -eq 1 ]]; then
-    TEXT="$TITLE [Ep $NEXT_EP ready]"
-else
-    TEXT="$TITLE [$AVAILABLE eps available]"
-fi
-
-echo "{\"text\": \"$TEXT\", \"tooltip\": \"$TOOLTIP${BINGE_TEXT}\", \"class\": \"airing\"}"
+echo "{\"text\": \"$TOTAL_AVAILABLE\", \"tooltip\": \"$TOOLTIP${BINGE_TEXT}\", \"class\": \"airing\"}"

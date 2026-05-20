@@ -13,54 +13,69 @@ prompt_url() {
   fi
 }
 
-normalize() {
-  echo "$1" |
-    tr '[:upper:]' '[:lower:]' |
-    sed -E 's/[:\-–—]/ /g; s/[^a-z0-9 ]//g; s/ +/ /g; s/^ //; s/ $//'
+# Clean search term for ani-cli
+# Strips years, parentheticals, and extra punctuation
+clean_search_term() {
+  local term="$1"
+  # Remove (TV), (2020), [Movie], etc.
+  term=$(echo "$term" | sed -E 's/\([0-9]{4}\)//g; s/\(TV\)//g; s/\[[^]]+\]//g; s/\(.*\)//g')
+  # Remove trailing punctuation like colons
+  term=$(echo "$term" | sed -E 's/:$//; s/ +/ /g; s/^ //; s/ $//')
+  echo "$term"
 }
 
 # Get mapped name for anime
-# Usage: map_name "NAME" [direction]
+# Usage: map_name "NAME_OR_ID" [direction]
 # directions: to_ani_cli (default), to_anilist
 map_name() {
-  local name="$1"
+  local identifier="$1"
   local direction="${2:-to_ani_cli}"
   local exceptions_file="$HOME/.local/share/anilist/data/namings-exceptions"
 
-  [[ ! -f "$exceptions_file" ]] && echo "$name" && return
+  [[ ! -f "$exceptions_file" ]] && {
+    if [[ "$direction" == "to_ani_cli" ]]; then
+       clean_search_term "$identifier"
+    else
+       echo "$identifier"
+    fi
+    return
+  }
 
-  # Clean the input name (remove extra spaces)
-  name=$(echo "$name" | sed 's/^ *//;s/ *$//')
+  local mapped=""
 
-  local mapped
   if [[ "$direction" == "to_ani_cli" ]]; then
-    # AniList -> ani-cli (Exact match or partial match)
-    mapped=$(grep -i "^$name|" "$exceptions_file" | head -n 1 | cut -d'|' -f2)
-    # If no exact match, try if the input contains the exception key
-    if [[ -z "$mapped" ]]; then
-       while IFS='|' read -r anilist_name anicli_name; do
-         if [[ "$(echo "$name" | tr '[:upper:]' '[:lower:]')" == *"$(echo "$anilist_name" | tr '[:upper:]' '[:lower:]')"* ]]; then
-           mapped="$anicli_name"
+    # 1. Try exact ID or Title match
+    mapped=$(grep -i "^$identifier|" "$exceptions_file" | head -n 1 | cut -d'|' -f2)
+
+    # 2. If no exact match and identifier is a title, try partial/case-insensitive
+    if [[ -z "$mapped" && ! "$identifier" =~ ^[0-9]+$ ]]; then
+       while IFS='|' read -r key val; do
+         if [[ "$(echo "$identifier" | tr '[:upper:]' '[:lower:]')" == *"$(echo "$key" | tr '[:upper:]' '[:lower:]')"* ]]; then
+           mapped="$val"
            break
          fi
        done < "$exceptions_file"
+    fi
+
+    # 3. Fallback: Clean the title for search
+    if [[ -z "$mapped" ]]; then
+       if [[ "$identifier" =~ ^[0-9]+$ ]]; then
+          # If we only have an ID and no mapping, we can't search by ID on ani-cli
+          # The caller should ideally pass the title as fallback
+          echo "" 
+       else
+          clean_search_term "$identifier"
+       fi
+    else
+       echo "$mapped"
     fi
   else
-    # ani-cli -> AniList
-    mapped=$(grep -i "|$name$" "$exceptions_file" | head -n 1 | cut -d'|' -f1)
-    # If no exact match, try if the input contains the exception value
-    if [[ -z "$mapped" ]]; then
-       while IFS='|' read -r anilist_name anicli_name; do
-         if [[ "$(echo "$name" | tr '[:upper:]' '[:lower:]')" == *"$(echo "$anicli_name" | tr '[:upper:]' '[:lower:]')"* ]]; then
-           mapped="$anilist_name"
-           break
-         fi
-       done < "$exceptions_file"
-    fi
+    # ani-cli -> AniList (Reverse lookup)
+    mapped=$(grep -i "|$identifier$" "$exceptions_file" | head -n 1 | cut -d'|' -f1)
+    echo "${mapped:-$identifier}"
   fi
-
-  echo "${mapped:-$name}"
 }
+
 
 # Format duration in seconds to a human-readable format
 format_duration() {

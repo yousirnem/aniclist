@@ -103,6 +103,8 @@ echo "$entries" | jq -c '.[]' | while read -r entry; do
 
     jq --argjson id "$media_id" '. + [$id]' "$CACHE_FILE" > "$CACHE_FILE.tmp"
     mv "$CACHE_FILE.tmp" "$CACHE_FILE"
+    # Invalidate Waybar cache
+    rm -f "$CACHE_DIR/waybar_unwatched.json"
   else
     echo "[ERROR] Failed to update $title"
     echo "$result" | jq

@@ -24,6 +24,7 @@ mark_completed() {
     --argjson progress "$t_eps" \
     '{mediaId: $mediaId, progress: $progress, status: "COMPLETED"}')
   call_api "$mutation" "$variables" > /dev/null
+  rm -f "$CACHE_DIR/waybar_unwatched.json"
 }
 
 # Main Binge Loop (allows returning to selection)
@@ -49,9 +50,10 @@ while true; do
       )"
   ')
 
-  # Exit if nothing to binge
+  # Exit if nothing to binge, launch planning
   [[ -z "$anime_list" ]] && {
-    dunstify -u low "Nothing left to binge"
+    dunstify -u low "Nothing left to binge, launching planning..."
+    source "$LIB_DIR/planning.sh"
     break
   }
 
@@ -61,6 +63,8 @@ while true; do
   # Select anime to binge
   if [[ "$count" -eq 1 ]]; then
     choice="$anime_list"
+    IFS='|' read -r auto_anime _ <<< "$choice"
+    echo "🎯 Auto-selecting: $auto_anime"
   else
     choice=$(printf "%s\n" "$anime_list" | rofi -dmenu -i -p "Select Anime to Binge")
   fi
@@ -103,49 +107,11 @@ while true; do
     fi
 
     # --- Selectable episode list ---
-    # Create list of remaining episodes with parallel availability check
     search_term=$(map_name "$anime" "to_ani_cli")
     ep_list=""
     
-    # Check next 10 episodes in parallel
-    check_limit=10
-    end_check=$((next + check_limit - 1))
-    (( end_check > total )) && end_check=$total
-
-    RESULTS_FILE=$(mktemp)
-    trap 'rm -f "$RESULTS_FILE"' EXIT
-
-    check_ep() {
-      local ep="$1"
-      if ANI_CLI_PLAYER=true ani-cli "$search_term" -e "$ep" --no-detach --exit-after-play -S 1 >/dev/null 2>&1; then
-        echo "$ep|READY" >> "$RESULTS_FILE"
-      else
-        echo "$ep|NOT_READY" >> "$RESULTS_FILE"
-      fi
-    }
-
-    echo "Checking availability for next episodes..."
-    for ((e=next; e<=end_check; e++)); do
-      check_ep "$e" &
-    done
-    wait
-
-    # Gather results into an associative array (or just a sorted list for simple bash)
-    declare -A ep_status
-    while IFS='|' read -r ep status; do
-      ep_status["$ep"]="$status"
-    done < "$RESULTS_FILE"
-
     for ((e=next; e<=total; e++)); do
-      if [[ -n "${ep_status[$e]:-}" ]]; then
-        if [[ "${ep_status[$e]}" == "READY" ]]; then
-          ep_list+="Episode $e (Ready)\n"
-        else
-          ep_list+="Episode $e (Not found)\n"
-        fi
-      else
-        ep_list+="Episode $e\n"
-      fi
+      ep_list+="Episode $e\n"
     done
     ep_list+="[Back to Anime Selection]\n[Stop Binge]"
 
@@ -154,17 +120,7 @@ while true; do
 
     # If only one episode left or auto-play is enabled, start immediately
     if [[ "$AUTO_PLAY_NEXT" == "true" || $((total - current)) -eq 1 ]]; then
-        # Even if only one, we already checked it above
-        if [[ "${ep_status[$next]:-}" == "NOT_READY" ]]; then
-            dunstify "Episode $next not found on provider"
-            if [[ "$AUTO_PLAY_NEXT" == "true" ]]; then
-                ep_choice="[Back to Anime Selection]"
-            else
-                ep_choice=$(printf "$ep_list" | rofi -dmenu -i -p "$anime (Next: $next/$total)")
-            fi
-        else
-            ep_choice="Episode $next"
-        fi
+        ep_choice="Episode $next"
     else
         ep_choice=$(printf "$ep_list" | rofi -dmenu -i -p "$anime (Next: $next/$total)")
     fi
@@ -180,16 +136,40 @@ while true; do
         target_ep="$next"
     fi
 
-    # Apply naming exceptions (AniList -> ani-cli)
-    search_term=$(map_name "$anime" "to_ani_cli")
+    # Apply naming exceptions
+    # 1. Try to map by ID
+    search_term=$(map_name "$media_id" "to_ani_cli")
+    
+    # 2. If ID mapping returns empty (not in file), try to map by title
+    if [[ -z "$search_term" ]]; then
+       search_term=$(map_name "$anime" "to_ani_cli")
+    fi
+
+    # Parse selection index if provided (e.g., "Anime Name:2")
+    selection="1"
+    if [[ "$search_term" =~ :([0-9]+)$ ]]; then
+        selection="${BASH_REMATCH[1]}"
+        search_term="${search_term%:*}"
+    fi
 
     # Play next episode with ani-cli
+    echo "🎬 Playing $anime episode $target_ep (Search: $search_term, Selection: $selection)"
     echo "🎬 Playing $anime episode $target_ep" >> "$LOG_FILE"
-    ani-cli "$search_term" \
-      -e "$target_ep" \
-      --no-detach \
-      --exit-after-play \
-      --rofi
+    
+    # Export metadata for MPV scripts
+    export ANILIST_ID="$media_id"
+    export ANILIST_EPISODE="$target_ep"
+    export ANILIST_NAME="$anime"
+    export ANILIST_BINGE_MODE="1"
+
+    # Try with -S for speed and stability
+    if ! ani-cli -e "$target_ep" -S "$selection" --no-detach --exit-after-play "$search_term"; then
+        echo "⚠️ Failed to play episode $target_ep"
+        echo "⚠️ Failed to play episode $target_ep, pausing..." >> "$LOG_FILE"
+        sleep 2
+        # On failure, don't update current, break inner loop to re-fetch/re-select
+        break
+    fi
 
     # Stop binge if user quits mid-episode
     if [[ -f "$CACHE_DIR/stop_binge" ]]; then
@@ -198,9 +178,6 @@ while true; do
     fi
 
     # Update current progress for next iteration
-    # If we played a specific episode, we assume we watched it.
-    # Note: ani-cli update script will also update AniList.
-    # We set current to target_ep to continue from there.
     current="$target_ep"
     
     # Optional: If multiple anime exist, should we ask again?

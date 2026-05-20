@@ -1,32 +1,62 @@
 # Waybar Configuration (config)
-# Add "custom/anilist" to your modules list, then add this block:
-
 "custom/anilist": {
     "format": "{}",
     "return-type": "json",
     "exec": "anilist waybar",
-    "interval": 300,
+    "interval": 60,
     "on-click": "anilist watching",
     "on-click-right": "anilist binge",
     "tooltip": true
 },
 
 # Style Configuration (style.css)
-# You can customize the look of the module here:
+# Intentamos forzar la forma circular y la animación eliminando rellenos (padding)
 
 #custom-anilist {
-    background: #02a9ff;
-    color: #ffffff;
-    padding: 0 10px;
-    margin: 0 5px;
-    border-radius: 10px;
+    color: white;
+    background-color: #02a9ff;
+    
+    /* Forzar círculo perfecto */
+    border-radius: 50%;
+    padding: 0;
+    margin: 5px;
+    min-width: 28px;
+    min-height: 28px;
+    
+    /* Centrar el número */
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 #custom-anilist.airing {
-    background: #02a9ff;
+    /* Animación muy simple de opacidad */
+    animation-name: blink;
+    animation-duration: 3s;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
 }
 
 #custom-anilist.none {
-    background: #333333;
+    background-color: #333333;
     color: #888888;
+    animation: none;
+}
+
+/* Forzar que el label interno no rompa la forma */
+#custom-anilist label {
+    padding: 0;
+    margin: 0;
+}
+
+@keyframes blink {
+    0% {
+        opacity: 1;
+        background-color: #02a9ff;
+    }
+    100% {
+        opacity: 0.3;
+        background-color: #004466;
+    }
 }

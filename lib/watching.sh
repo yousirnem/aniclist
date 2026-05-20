@@ -85,72 +85,22 @@ while IFS= read -r line; do
   fi
 done <<<"$watch_list"
 
-# 2. Parallel Scan
-RESULTS_FILE=$(mktemp)
-trap 'rm -f "$RESULTS_FILE"' EXIT
-
-check_availability() {
-  local anime="$1"
-  local last="$2"
-  local media_id="$3"
-  local next_ep_num="$4"
-  local airing_at="$5"
-  local target_ep=$((last + 1))
-  local search_name
-  search_name=$(map_name "$anime" "to_ani_cli")
-
-  # Parallel check using dummy player
-  if ANI_CLI_PLAYER=true ani-cli "$search_name" -e "$target_ep" --no-detach --exit-after-play -S 1 >/dev/null 2>&1; then
-      echo "READY|$anime|$last|$media_id|$target_ep|$search_name" >> "$RESULTS_FILE"
-  else
-      # Try with original name if mapped name failed
-      if [[ "$search_name" != "$anime" ]] && ANI_CLI_PLAYER=true ani-cli "$anime" -e "$target_ep" --no-detach --exit-after-play -S 1 >/dev/null 2>&1; then
-          echo "READY|$anime|$last|$media_id|$target_ep|$anime" >> "$RESULTS_FILE"
-      else
-          echo "NOT_READY|$anime|$last|$media_id|$target_ep|$search_name|$airing_at" >> "$RESULTS_FILE"
-      fi
-  fi
-}
-
-if ((${#to_check[@]} > 0)); then
-  echo "Checking availability for ${#to_check[@]} anime..."
-  for entry in "${to_check[@]}"; do
-    IFS='|' read -r anime last media_id next_ep_num airing_at <<<"$entry"
-    check_availability "$anime" "$last" "$media_id" "$next_ep_num" "$airing_at" &
-  done
-  wait
-fi
-
-# 3. Process Results
+# 2. Prepare Ready List
 ready_list=()
-
-while IFS= read -r result; do
-  [[ -z "$result" ]] && continue
-  IFS='|' read -r status anime last media_id target_ep search_name extra <<<"$result"
-
-  if [[ "$status" == "READY" ]]; then
-    ready_list+=("$anime|$last|$media_id|$target_ep|$search_name")
-  else
-    airing_at="$extra"
-    if [[ "$airing_at" != "null" && "$airing_at" != "" ]]; then
-        remaining=$((airing_at - now))
-        if (( remaining > 0 )); then
-          remaining_fmt=$(format_duration "$remaining")
-          not_released+=("$airing_at|${anime:0:15}... [$target_ep] in $remaining_fmt")
-          # Run wait script in background if it airs very soon
-          if (( remaining < 3600 )); then
-             bash "$LIB_DIR/wait_for_episode.sh" "$search_name" "$target_ep" "$anime" &
-          fi
-        else
-          not_released+=("0|${anime:0:15}... [$target_ep] not yet on provider")
-        fi
-    else
-        not_released+=("9999999999|$anime — Ep. $target_ep not found")
-    fi
+for entry in "${to_check[@]}"; do
+  IFS='|' read -r anime last media_id next_ep_num airing_at <<<"$entry"
+  target_ep=$((last + 1))
+  
+  # Try ID first, then Title
+  search_name=$(map_name "$media_id" "to_ani_cli")
+  if [[ -z "$search_name" ]]; then
+    search_name=$(map_name "$anime" "to_ani_cli")
   fi
-done < "$RESULTS_FILE"
+  
+  ready_list+=("$anime|$last|$media_id|$target_ep|$search_name")
+done
 
-# 4. Interactive Rofi Menu Loop
+# 3. Interactive Rofi Menu Loop
 while ((${#ready_list[@]} > 0)); do
   # Create menu options
   menu_options=""
@@ -171,13 +121,49 @@ while ((${#ready_list[@]} > 0)); do
     idx="${BASH_REMATCH[1]}"
     IFS='|' read -r anime last media_id target_ep search_name <<<"${ready_list[$idx]}"
     
-    echo "🎬 Playing $anime episode $target_ep" >> "$LOG_FILE"
-    ani-cli "$search_name" -e "$target_ep" --no-detach --exit-after-play -S 1
+    action=$(printf "Play\nPause\nDrop" | rofi -dmenu -p "$anime")
     
-    # Remove from ready list after watching
-    unset 'ready_list[$idx]'
-    # Re-index array
-    ready_list=("${ready_list[@]}")
+    case "$action" in
+      Play)
+        echo "🎬 Playing $anime episode $target_ep" >> "$LOG_FILE"
+        export ANILIST_ID="$media_id"
+        export ANILIST_EPISODE="$target_ep"
+        export ANILIST_NAME="$anime"
+        
+        # Parse selection index if provided (e.g., "Anime Name:2")
+        selection="1"
+        search_term="$search_name"
+        if [[ "$search_term" =~ :([0-9]+)$ ]]; then
+            selection="${BASH_REMATCH[1]}"
+            search_term="${search_term%:*}"
+        fi
+        
+        ani-cli "$search_term" -e "$target_ep" --no-detach --exit-after-play -S "$selection"
+        
+        # Remove from ready list after watching
+        unset 'ready_list[$idx]'
+        # Re-index array
+        ready_list=("${ready_list[@]}")
+        ;;
+      Pause)
+        mutation=$(get_save_media_list_entry_mutation)
+        variables=$(jq -n --argjson mediaId "$media_id" '{mediaId: $mediaId, status: "PAUSED"}')
+        call_api "$mutation" "$variables" > /dev/null
+        dunstify -u low "$anime paused"
+        rm -f "$CACHE_DIR/waybar_unwatched.json"
+        unset 'ready_list[$idx]'
+        ready_list=("${ready_list[@]}")
+        ;;
+      Drop)
+        mutation=$(get_save_media_list_entry_mutation)
+        variables=$(jq -n --argjson mediaId "$media_id" '{mediaId: $mediaId, status: "DROPPED"}')
+        call_api "$mutation" "$variables" > /dev/null
+        dunstify -u low "$anime dropped"
+        rm -f "$CACHE_DIR/waybar_unwatched.json"
+        unset 'ready_list[$idx]'
+        ready_list=("${ready_list[@]}")
+        ;;
+    esac
   else
     break
   fi

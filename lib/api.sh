@@ -10,7 +10,7 @@ call_api() {
   local max_retries=3
   local retry_count=0
   local wait_time=2
-  local headers=(-s -X POST -H "Content-Type: application/json")
+  local headers=(-s -X POST -H "Content-Type: application/json" --connect-timeout 5 --max-time 10)
 
   if [[ -f "$TOKEN_FILE" ]]; then
     ACCESS_TOKEN=$(< "$TOKEN_FILE")
@@ -255,7 +255,7 @@ EOF
 get_all_user_media_query() {
   cat << 'EOF'
 query ($userName: String) {
-  MediaListCollection(userName: $userName, type: ANIME, status_in: [PLANNING, CURRENT, COMPLETED, PAUSED, DROPPED]) {
+  MediaListCollection(userName: $userName, type: ANIME) {
     lists {
       entries {
         media {
