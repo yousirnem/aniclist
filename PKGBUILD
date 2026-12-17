@@ -1,10 +1,10 @@
 # Maintainer: your name <your@email.com>
-pkgname=anilist-cli-git
+pkgname=aniclist-cli-git
 pkgver=r1.0
 pkgrel=1
-pkgdesc="Terminal AniList client — browse, watch and track anime from the CLI"
+pkgdesc="Terminal AniList client — browse, watch and track anime from the CLI or Launcher"
 arch=('any')
-url="https://github.com/YOUR_USERNAME/anilist"
+url="https://github.com/yousirnem/anilist"
 license=('MIT')
 depends=('bash' 'curl' 'jq' 'mpv' 'ani-cli' 'libnotify')
 optdepends=(
