@@ -1,50 +1,94 @@
 #!/usr/bin/env bash
+# install.sh — local developer install
+# For a system-wide Arch install use the PKGBUILD instead.
 set -euo pipefail
 
-# Get the directory where the install script is located
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BIN_DIR="$HOME/.local/bin"
-DESKTOP_DIR="$HOME/.local/share/applications"
-MPV_DIR="$HOME/.config/mpv/scripts"
-DATA_DIR="$HOME/.local/share/anilist/data"
-CACHE_DIR="$HOME/.local/share/anilist/cache"
-LOGS_DIR="$HOME/.local/share/anilist/logs"
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
-echo "🚀 Installing Anilist from $REPO_ROOT..."
+# Default to $HOME install; a package manager may override these
+: "${DESTDIR:=}"
+: "${PREFIX:=/usr}"
 
-# 1. Create necessary directories
+BIN_DIR="${DESTDIR}${PREFIX}/bin"
+SHARE_DIR="${DESTDIR}${PREFIX}/share/anilist"
+PIXMAPS_DIR="${DESTDIR}${PREFIX}/share/pixmaps"
+APPS_DIR="${DESTDIR}${PREFIX}/share/applications"
+
+echo "🚀 Installing anilist-cli from $REPO_ROOT"
+echo "   PREFIX=$PREFIX  DESTDIR=${DESTDIR:-<none>}"
+
+# 1. Directories
 echo "📁 Creating directories..."
-mkdir -p "$BIN_DIR" "$DESKTOP_DIR" "$MPV_DIR" "$DATA_DIR" "$CACHE_DIR" "$LOGS_DIR"
+mkdir -p "$BIN_DIR" "$SHARE_DIR/lib" "$SHARE_DIR/mpv" "$PIXMAPS_DIR" "$APPS_DIR"
 
-# 2. Symlink the main executable
-echo "🔗 Symlinking anilist executable..."
-chmod +x "$REPO_ROOT/bin/anilist"
-ln -sf "$REPO_ROOT/bin/anilist" "$BIN_DIR/anilist"
+# 2. Main executable → /usr/bin/anilist
+echo "📋 Installing binary..."
+install -Dm755 "$REPO_ROOT/bin/anilist" "$BIN_DIR/anilist"
 
-# 2.1 Ensure other scripts are executable if needed
-chmod +x "$REPO_ROOT/lib/preload.sh"
-chmod +x "$REPO_ROOT/lib/discord_rpc.py"
-chmod +x "$REPO_ROOT/install.sh"
+# 3. Library scripts → /usr/share/anilist/lib/
+echo "📋 Installing lib scripts..."
+shopt -s nullglob
+lib_files=("$REPO_ROOT/lib/"*.sh "$REPO_ROOT/lib/"*.py)
+shopt -u nullglob
+if (( ${#lib_files[@]} > 0 )); then
+    install -Dm755 -t "$SHARE_DIR/lib/" "${lib_files[@]}"
+else
+    echo "⚠️  No .sh/.py files found in lib/" >&2
+fi
 
-# 3. Symlink the desktop file
-echo "🔗 Symlinking desktop entry..."
-ln -sf "$REPO_ROOT/anilist.desktop" "$DESKTOP_DIR/anilist.desktop"
+# 4. MPV Lua scripts → /usr/share/anilist/mpv/
+echo "📋 Installing mpv scripts..."
+shopt -s nullglob
+mpv_files=("$REPO_ROOT/mpv/"*.lua)
+shopt -u nullglob
+if (( ${#mpv_files[@]} > 0 )); then
+    install -Dm644 -t "$SHARE_DIR/mpv/" "${mpv_files[@]}"
+fi
 
-# 4. Symlink MPV scripts
-echo "🔗 Symlinking MPV scripts..."
-for script in "$REPO_ROOT/mpv/"*.lua; do
-    [ -e "$script" ] || continue
-    ln -sf "$script" "$MPV_DIR/$(basename "$script")"
-done
+# 5. Desktop file → /usr/share/applications/anilist.desktop
+echo "📋 Installing desktop entry..."
+install -Dm644 "$REPO_ROOT/anilist.desktop" "$APPS_DIR/anilist.desktop"
 
-# 5. Check dependencies
-echo "🔍 Checking dependencies..."
-deps=(curl jq mpv rofi notify-send ani-cli)
-for dep in "${deps[@]}"; do
-    if ! command -v "$dep" >/dev/null; then
-        echo "⚠️  Warning: $dep is not installed."
+# 6. Icon → /usr/share/pixmaps/anilist.png  (if present in repo)
+if [[ -f "$REPO_ROOT/anilist.png" ]]; then
+    echo "📋 Installing icon..."
+    install -Dm644 "$REPO_ROOT/anilist.png" "$PIXMAPS_DIR/anilist.png"
+fi
+
+# 7. First-run: set up user credential template if running as a real user
+if [[ -z "$DESTDIR" && -n "${HOME:-}" && "$PREFIX" == "/usr" ]]; then
+    USER_CFG_DIR="$HOME/.config/anilist"
+    USER_CFG_FILE="$USER_CFG_DIR/config.sh"
+    if [[ ! -f "$USER_CFG_FILE" ]]; then
+        echo ""
+        echo "📝 Creating credential template at $USER_CFG_FILE"
+        mkdir -p "$USER_CFG_DIR"
+        chmod 700 "$USER_CFG_DIR"
+        cat > "$USER_CFG_FILE" <<'EOF'
+# AniList CLI — user credentials
+# Get these from https://anilist.co/settings/developer
+# Set the redirect URI in your AniList app to exactly: peace
+
+CLIENT_ID="your_client_id_here"
+CLIENT_SECRET="your_client_secret_here"
+REDIRECT_URI="peace"
+EOF
+        chmod 600 "$USER_CFG_FILE"
+        echo "   Edit $USER_CFG_FILE then run: anilist auth"
     fi
-done
+fi
 
-echo "✅ Installation complete! Make sure $BIN_DIR is in your PATH."
-echo "You can now run 'anilist' from anywhere."
+# 8. Dependency check
+echo ""
+echo "🔍 Checking dependencies..."
+deps=(curl jq mpv ani-cli)
+for dep in "${deps[@]}"; do
+    command -v "$dep" >/dev/null 2>&1 || echo "  ⚠️  $dep not found"
+done
+if ! command -v wofi >/dev/null 2>&1 && ! command -v rofi >/dev/null 2>&1; then
+    echo "  ⚠️  neither wofi nor rofi found"
+fi
+
+echo ""
+echo "✅ Installation complete!"
+echo "   Run 'anilist auth' to authenticate."

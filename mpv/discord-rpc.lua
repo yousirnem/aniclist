@@ -1,7 +1,14 @@
 local utils = require("mp.utils")
 local home = os.getenv("HOME")
-local BASE_PATH = home .. "/.local/share/anilist"
-local LOG_FILE = BASE_PATH .. "/logs/discord-rpc-lua.log"
+-- Prefer the system-wide install; fall back to a local dev install
+local LIB_PATH = "/usr/share/anilist/lib"
+local test = io.open(LIB_PATH .. "/discord_rpc.py", "r")
+if test then
+    test:close()
+else
+    LIB_PATH = home .. "/.local/share/anilist/lib"
+end
+local LOG_FILE = home .. "/.local/share/anilist/logs/discord-rpc-lua.log"
 local DISCORD_CLIENT_ID = "1344445354972151869"
 
 local function log(msg)
@@ -34,8 +41,7 @@ local function update_rpc()
     local state_text = "Watching"
     if ep and ep ~= "" then state_text = "Episode " .. ep .. " • Watching" end
 
-    -- Correct script path resolution
-    local script_path = home .. "/Repositorios/anilist/lib/discord_rpc.py"
+    local script_path = LIB_PATH .. "/discord_rpc.py"
     
     log("Calling script: " .. script_path .. " with " .. details)
     
@@ -53,4 +59,4 @@ end)
 
 -- Periodically update every 30s
 mp.add_periodic_timer(30, update_rpc)
-log("Discord RPC Lua script loaded and ready")
+log("Discord RPC Lua script loaded and ready (remember enabling activity sharing)")

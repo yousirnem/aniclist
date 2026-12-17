@@ -2,119 +2,122 @@
 set -euo pipefail
 IFS=$'\n\t'
 
-# ---------------------------
-# Forzar Bash si alguien usa sh
-# ---------------------------
+# Force Bash if invoked via sh
 if [ -z "${BASH_VERSION:-}" ]; then
     exec bash "$0" "$@"
 fi
 
-# ---------------------------
-# Directorios y paths
-# ---------------------------
-# Resolve the physical path if this is a symlink
-REAL_SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
-SCRIPT_DIR="$(cd "$(dirname "$REAL_SCRIPT_PATH")" && pwd)"
-PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-LIB_DIR="$PROJECT_ROOT/lib"
+# ---------------------------------------------------------------------------
+# Library location
+# Installed path:   /usr/share/anilist/lib   (set by PKGBUILD)
+# Dev/repo fallback: <repo-root>/lib
+# ---------------------------------------------------------------------------
+SYSTEM_LIB="/usr/share/anilist/lib"
+REPO_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" 2>/dev/null && pwd)" || REPO_LIB=""
 
-# Sourcing config (contains DATA_DIR, CACHE_DIR, etc.)
-if [[ -f "$LIB_DIR/config.sh" ]]; then
-    source "$LIB_DIR/config.sh"
+if [[ -f "$SYSTEM_LIB/config.sh" ]]; then
+    LIB_DIR="$SYSTEM_LIB"
+elif [[ -n "$REPO_LIB" && -f "$REPO_LIB/config.sh" ]]; then
+    LIB_DIR="$REPO_LIB"
 else
-    echo "❌ Error: No se pudo encontrar config.sh en $LIB_DIR"
+    echo "❌ Error: anilist lib not found (checked $SYSTEM_LIB and repo path)." >&2
+    echo "   Install via PKGBUILD or run from the repository root." >&2
     exit 1
 fi
 
-# ---------------------------
-# Chequeo de dependencias (advertencia)
-# ---------------------------
-deps=(curl jq mpv rofi notify-send ani-cli)
-for dep in "${deps[@]}"; do
-    command -v "$dep" >/dev/null || {
-        echo "Advertencia: Falta la dependencia $dep" >&2
-    }
-done
+export LIB_DIR
 
-# ---------------------------
-# Chequeo instalación inicial (Auth)
-# ---------------------------
+# Source config (defines DATA_DIR, CACHE_DIR, TOKEN_FILE, USER_FILE, …)
+# shellcheck source=/dev/null
+source "$LIB_DIR/config.sh"
+
+# ---------------------------------------------------------------------------
+# Dependency warnings
+# ---------------------------------------------------------------------------
+deps=(curl jq mpv ani-cli)
+for dep in "${deps[@]}"; do
+    command -v "$dep" >/dev/null 2>&1 || echo "Warning: missing dependency: $dep" >&2
+done
+if ! command -v dunstify >/dev/null 2>&1 && ! command -v notify-send >/dev/null 2>&1; then
+    echo "Warning: neither dunstify nor notify-send found — notifications disabled" >&2
+fi
+
+# ---------------------------------------------------------------------------
+# First-run: no user file → kick off auth (which checks credentials first)
+# ---------------------------------------------------------------------------
 if [[ ! -f "$USER_FILE" ]]; then
-    echo "Primera ejecución detectada o usuario no encontrado → iniciando autorización..."
-    # Aseguramos que los directorios de datos existen
+    echo "First run detected — starting authorisation..."
     mkdir -p "$DATA_DIR" "$CACHE_DIR" "$(dirname "$LOG_FILE")"
+    # shellcheck source=/dev/null
     source "$LIB_DIR/auth.sh"
     exit 0
 fi
 
-# ---------------------------
-# Chequeo de dependencias (advertencia)
-# ---------------------------
-deps=(curl jq mpv rofi notify-send ani-cli)
-for dep in "${deps[@]}"; do
-    command -v "$dep" >/dev/null || {
-        echo "Advertencia: Falta la dependencia $dep" >&2
-    }
-done
-
-# ---------------------------
-# Lógica principal
-# ---------------------------
+# ---------------------------------------------------------------------------
+# Main dispatch
+# ---------------------------------------------------------------------------
 case "${1:-}" in
     auth)
         source "$LIB_DIR/auth.sh"
-    ;;
+        ;;
     config)
         source "$LIB_DIR/config_cmd.sh"
-    ;;
+        ;;
+    exception)
+        source "$LIB_DIR/exception.sh"
+        ;;
     new)
         source "$LIB_DIR/new.sh"
-    ;;
+        ;;
     planning)
         source "$LIB_DIR/planning.sh"
-    ;;
+        ;;
     watching)
         source "$LIB_DIR/watching.sh"
-    ;;
+        ;;
     paused)
         STATUS_FILTER="PAUSED" source "$LIB_DIR/list_status.sh"
-    ;;
+        ;;
     dropped)
         STATUS_FILTER="DROPPED" source "$LIB_DIR/list_status.sh"
-    ;;
+        ;;
     binge)
         source "$LIB_DIR/binge.sh"
-    ;;
+        ;;
     score)
         source "$LIB_DIR/score.sh"
-    ;;
+        ;;
     review)
         source "$LIB_DIR/review.sh"
-    ;;
+        ;;
     waybar)
         source "$LIB_DIR/waybar.sh"
-    ;;
+        ;;
     debug)
         echo "🔍 Checking dependencies..."
-        deps=(curl jq mpv rofi notify-send ani-cli)
+        deps=(curl jq mpv rofi ani-cli dunstify notify-send)
         for dep in "${deps[@]}"; do
-            if command -v "$dep" >/dev/null; then
-                echo "✅ $dep found"
+            if command -v "$dep" >/dev/null 2>&1; then
+                echo "  ✅ $dep"
             else
-                echo "❌ $dep missing"
+                echo "  ❌ $dep (missing)"
             fi
         done
-        echo "📂 Log file: $LOG_FILE"
+        echo ""
+        echo "📂 LIB_DIR:  $LIB_DIR"
+        echo "📂 DATA_DIR: $DATA_DIR"
+        echo "📂 LOG_FILE: $LOG_FILE"
         if [[ -f "$LOG_FILE" ]]; then
-            echo "Last 10 lines of logs:"
+            echo ""
+            echo "Last 10 log lines:"
             tail -n 10 "$LOG_FILE"
-            echo "--- Tailing logs (Ctrl+C to stop) ---"
+            echo "--- Tailing log (Ctrl-C to stop) ---"
             tail -f "$LOG_FILE"
         else
-            echo "No log file found."
+            echo "(no log file yet)"
         fi
-    ;;
+        ;;
     *)
         source "$LIB_DIR/default.sh"
-    ;;
+        ;;
 esac

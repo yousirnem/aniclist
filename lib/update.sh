@@ -2,6 +2,7 @@
 set -uo pipefail
 
 LOG="$HOME/.local/share/anilist/logs/update-debug.log"
+mkdir -p "$(dirname "$LOG")"
 exec >> "$LOG" 2>&1
 echo "---- $(date) ----"
 
@@ -38,7 +39,7 @@ else
   match=$(echo "$response" | jq -r '.data.Page.media[0] // empty')
 fi
 
-[[ -z "$match" || "$match" == "null" ]] && dunstify "❌ ${NAME:-$PROVIDED_ID} not found" && exit 1
+[[ -z "$match" || "$match" == "null" ]] && notify "❌ ${NAME:-$PROVIDED_ID} not found" && exit 1
 
 # Parse match data
 media_id=$(jq -r '.id' <<< "$match")
@@ -68,9 +69,9 @@ update=$(call_api "$mutation" "$variables")
 
 # Notify user of the result
 if echo "$update" | jq -e '.data.SaveMediaListEntry' > /dev/null; then
-  dunstify "✅ $title → Ep. $new_progress"
+  notify "✅ $title → Ep. $new_progress"
   # Invalidate Waybar cache
   rm -f "$CACHE_DIR/waybar_unwatched.json"
 else
-  dunstify "❌ Error updating $title"
+  notify "❌ Error updating $title"
 fi

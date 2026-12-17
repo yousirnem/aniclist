@@ -2,28 +2,29 @@
 Type=Application
 Name=Anilist
 Comment=Anime Player & Tracking
-Exec=anilist watching
+Exec=/usr/bin/anilist watching
+Icon=anilist
 Terminal=false
 Categories=Utility;
-Keywords=anime;anilist;
+Keywords=anime;
 Actions=auth;new;planning;binge;score;
 
 [Desktop Action auth]
 Name=Auth
-Exec=anilist auth
+Exec=/usr/bin/anilist auth
 
 [Desktop Action new]
 Name=New
-Exec=anilist new
+Exec=/usr/bin/anilist new
 
 [Desktop Action planning]
 Name=Planning
-Exec=anilist planning 
+Exec=/usr/bin/anilist planning
 
 [Desktop Action binge]
 Name=Binge
-Exec=anilist binge
+Exec=/usr/bin/anilist binge
 
 [Desktop Action score]
 Name=Score
-Exec=anilist score
+Exec=/usr/bin/anilist score

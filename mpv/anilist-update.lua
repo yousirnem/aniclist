@@ -1,11 +1,19 @@
 local utils = require("mp.utils")
 local home = os.getenv("HOME")
-local BASE_PATH = home .. "/.local/share/anilist"
-local LOG_FILE = BASE_PATH .. "/logs/anilist-update.log"
+-- Prefer the system-wide install; fall back to a local dev install
+local LIB_PATH = "/usr/share/anilist/lib"
+local test = io.open(LIB_PATH .. "/update.sh", "r")
+if test then
+    test:close()
+else
+    LIB_PATH = home .. "/.local/share/anilist/lib"
+end
+local UPDATE_SH = LIB_PATH .. "/update.sh"
+local LOG_FILE  = home .. "/.local/share/anilist/logs/anilist-update.log"
 
--- ensure base path exists
+-- ensure log directory exists
 utils.subprocess({
-    args = { "mkdir", "-p", BASE_PATH },
+    args = { "mkdir", "-p", utils.split_path(LOG_FILE) },
     cancellable = false,
 })
 
@@ -62,7 +70,7 @@ local function parse_media_title(title)
     return nil, nil, nil
 end
 
-log("Script loaded.")
+log("Script loaded. update.sh path: " .. UPDATE_SH)
 
 local updated_for_file = nil
 
@@ -85,23 +93,39 @@ local function check_and_update()
         end
 
         local id, anime, episode = parse_media_title(title)
-        
+
+        -- Prefer env vars injected by binge/watching scripts over parsed title data.
+        -- ANILIST_ID is always reliable; ANILIST_EPISODE matches what was requested.
+        local env_id      = os.getenv("ANILIST_ID")
+        local env_episode = os.getenv("ANILIST_EPISODE")
+        local env_name    = os.getenv("ANILIST_NAME")
+
+        if env_id and env_id ~= "" then
+            id = env_id
+        end
+        if env_episode and env_episode ~= "" then
+            episode = env_episode
+        end
+        if env_name and env_name ~= "" and (not anime or anime == "") then
+            anime = env_name
+        end
+
         if not episode then
-            log("Episode not found in title: " .. title)
+            log("Episode not found in title and ANILIST_EPISODE not set: " .. title)
             return
         end
 
-        log(string.format("Update condition met. Title: '%s' | Parsed: ID=%s, Anime='%s', Ep=%s", 
+        log(string.format("Update condition met. Title: '%s' | Parsed: ID=%s, Anime='%s', Ep=%s",
             title, tostring(id), tostring(anime), tostring(episode)))
 
         local command = {
             "bash",
-            BASE_PATH .. "/lib/update.sh",
+            UPDATE_SH,
             anime or "",
             episode,
         }
-        
-        if id then
+
+        if id and id ~= "" then
             table.insert(command, id)
         end
 

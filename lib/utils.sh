@@ -14,13 +14,15 @@ prompt_url() {
 }
 
 # Clean search term for ani-cli
-# Strips years, parentheticals, and extra punctuation
+# Strips years, parentheticals, subtitles after colons, and extra punctuation
 clean_search_term() {
   local term="$1"
   # Remove (TV), (2020), [Movie], etc.
   term=$(echo "$term" | sed -E 's/\([0-9]{4}\)//g; s/\(TV\)//g; s/\[[^]]+\]//g; s/\(.*\)//g')
-  # Remove trailing punctuation like colons
-  term=$(echo "$term" | sed -E 's/:$//; s/ +/ /g; s/^ //; s/ $//')
+  # Truncate at first colon — "Title: Long Subtitle" → "Title"
+  term="${term%%:*}"
+  # Strip leading/trailing whitespace and collapse internal spaces
+  term=$(echo "$term" | sed -E 's/ +/ /g; s/^ //; s/ $//')
   echo "$term"
 }
 
@@ -77,7 +79,29 @@ map_name() {
 }
 
 
-# Format duration in seconds to a human-readable format
+# Send a desktop notification using whatever daemon is available.
+# Usage: notify [-u URGENCY] SUMMARY [BODY]
+# Urgency: low | normal | critical  (default: normal)
+notify() {
+  local urgency="normal"
+  if [[ "${1:-}" == "-u" ]]; then
+    urgency="$2"
+    shift 2
+  fi
+  local summary="${1:-}"
+  local body="${2:-}"
+
+  if command -v dunstify >/dev/null 2>&1; then
+    dunstify -u "$urgency" "$summary" "$body"
+  elif command -v notify-send >/dev/null 2>&1; then
+    # notify-send uses --urgency= and doesn't take a separate body arg the same way
+    notify-send -u "$urgency" "$summary" ${body:+"$body"}
+  else
+    echo "NOTIFY [$urgency] $summary${body:+: $body}" >&2
+  fi
+}
+
+
 format_duration() {
   local s=$1
   ((s < 0)) && echo "available" && return

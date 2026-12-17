@@ -16,7 +16,7 @@ USERNAME=$(< "$USER_FILE") # AniList username
 choice=$(printf "Serie\nMovie\nRandom" | rofi -dmenu -i -p "Choose")
 [[ -z "$choice" ]] && exit 0
 
-dunstify -u low "Looking Planning List..."
+notify -u low "Looking Planning List..."
 
 # Get planning list
 query=$(get_media_list_collection_query)
@@ -36,7 +36,7 @@ if [[ "$choice" == "Serie" ]]; then
     | "\(.media.title.romaji)|\(.media.id)"
   ')
 
-  [[ -z "$list" ]] && dunstify -u low "Nothing in Planning (min score: $min_score)" && exit 0
+  [[ -z "$list" ]] && notify -u low "Nothing in Planning (min score: $min_score)" && exit 0
 
   selection=$(printf '%s\n' "$list" | rofi -dmenu -i -p "Serie")
   [[ -z "$selection" ]] && exit 0
@@ -54,7 +54,7 @@ elif [[ "$choice" == "Movie" ]]; then
     | "\(.media.title.romaji)|\(.media.id)"
   ')
 
-  [[ -z "$list" ]] && dunstify -u low "No Movie in Planning (min score: $min_score)" && exit 0
+  [[ -z "$list" ]] && notify -u low "No Movie in Planning (min score: $min_score)" && exit 0
 
   selection=$(printf '%s\n' "$list" | rofi -dmenu -i -p "Movie")
   [[ -z "$selection" ]] && exit 0
@@ -72,20 +72,20 @@ else
     | "\(.media.title.romaji)|\(.media.id)"
   ')
 
-  [[ -z "$list" ]] && dunstify -u low "Nothing in Planning" && exit 0
+  [[ -z "$list" ]] && notify -u low "Nothing in Planning" && exit 0
 
   selection=$(printf '%s\n' "$list" | shuf -n 1)
   [[ -z "$selection" ]] && exit 0
 
   anime_name="${selection%%|*}"
   media_id="${selection##*|}"
-  dunstify -u low "🎲 Random: $anime_name"
+  notify -u low "🎲 Random: $anime_name"
 fi
 
 # Apply naming exceptions (AniList -> ani-cli)
 search_name=$(map_name "$anime_name" "to_ani_cli")
 
-dunstify -u low "▶️ $anime_name"
+notify -u low "▶️ $anime_name"
 
 if [[ "$choice" == "Movie" ]]; then
   ani-cli "$search_name" --no-detach --exit-after-play -S 1
@@ -98,5 +98,5 @@ mutation=$(get_save_media_list_entry_mutation)
 variables=$(jq -n --argjson mediaId "$media_id" '{mediaId: $mediaId, status: "CURRENT"}')
 update=$(call_api "$mutation" "$variables")
 
-dunstify -u low "✅ $anime_name → Watching"
+notify -u low "✅ $anime_name → Watching"
 rm -f "$CACHE_DIR/waybar_unwatched.json"

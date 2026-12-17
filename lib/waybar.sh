@@ -10,15 +10,18 @@ if [[ ! -f "$USER_FILE" ]] || [[ ! -f "$TOKEN_FILE" ]]; then
     exit 0
 fi
 
-USER_ID=$(< "$USER_FILE")
+USER_ID=$(<"$USER_FILE")
 WAYBAR_CACHE_FILE="$CACHE_DIR/waybar_unwatched.json"
 CACHE_DURATION=300 # 5 minutes
+BUFFER_SECONDS=$((2 * 3600)) # 2-hour grace period (matches watching.sh)
+
+NOW=$(date +%s)
+CUTOFF=$((NOW - BUFFER_SECONDS))
 
 USE_CACHE=false
 if [[ -f "$WAYBAR_CACHE_FILE" ]]; then
     LAST_MOD=$(stat -c %Y "$WAYBAR_CACHE_FILE")
-    NOW=$(date +%s)
-    if (( NOW - LAST_MOD < CACHE_DURATION )); then
+    if ((NOW - LAST_MOD < CACHE_DURATION)); then
         USE_CACHE=true
     fi
 fi
@@ -33,13 +36,17 @@ else
     response=$(call_api "$query" "$variables" 2>/dev/null || echo "{}")
 
     if [[ "$(echo "$response" | jq -r '.data // empty')" != "" ]]; then
-        all_data=$(echo "$response" | jq -c '
+        all_data=$(echo "$response" | jq -c --argjson cutoff "$CUTOFF" '
           [
             .data.MediaListCollection.lists[].entries[]? // empty
-            | . as $entry
             | (
                 if .media.nextAiringEpisode != null then
-                  .media.nextAiringEpisode.episode - 1
+                  # Estimate when the most recent episode aired (nextAiringEpisode - 7 days)
+                  if ((.media.nextAiringEpisode.airingAt - 604800) > $cutoff) then
+                    .media.nextAiringEpisode.episode - 2
+                  else
+                    .media.nextAiringEpisode.episode - 1
+                  end
                 elif .media.episodes != null then
                   .media.episodes
                 else
@@ -50,14 +57,14 @@ else
             | {
                 title: .media.title.romaji,
                 status: .media.status,
-                available: $available,
+                available: (if $available < 0 then 0 else $available end),
                 next_episode: (.progress + 1),
                 airing_at: (.media.nextAiringEpisode.airingAt // null)
               }
           ]
         ')
-        
-        echo "$all_data" > "$WAYBAR_CACHE_FILE"
+
+        echo "$all_data" >"$WAYBAR_CACHE_FILE"
     else
         # Fallback to cache if API fails
         all_data=$(cat "$WAYBAR_CACHE_FILE" 2>/dev/null || echo "[]")
@@ -76,7 +83,7 @@ binge_data=$(echo "$all_data" | jq -c '[.[] | select(.status == "FINISHED" and .
 BINGE_COUNT=$(echo "$binge_data" | jq 'length')
 BINGE_TEXT=""
 if [[ "$BINGE_COUNT" -gt 0 ]]; then
-    BINGE_TEXT="\n\n󰚺 Binging ready:\n"
+    BINGE_TEXT="\n\n󰚺 Right Click To Binge:\n"
     while read -r row; do
         bt=$(echo "$row" | jq -r '.title')
         be=$(echo "$row" | jq -r '.next_episode')
@@ -91,13 +98,12 @@ if [[ "$BINGE_COUNT" -gt 0 ]]; then
 fi
 
 if [[ "$TOTAL_AVAILABLE" -eq 0 ]]; then
-    NOW_TS=$(date +%s)
-    closest=$(echo "$releasing_data" | jq -r --argjson now "$NOW_TS" '
+    closest=$(echo "$releasing_data" | jq -r --argjson now "$NOW" '
         [ .[] | select(.airing_at != null and .airing_at > $now) ]
         | sort_by(.airing_at)
         | .[0] // empty
     ')
-    
+
     if [[ -z "$closest" ]]; then
         TOOLTIP="No airing episodes ready to watch${BINGE_TEXT}"
         echo "{\"text\": \"0\", \"tooltip\": \"$TOOLTIP\", \"class\": \"none\"}"
@@ -105,12 +111,11 @@ if [[ "$TOTAL_AVAILABLE" -eq 0 ]]; then
         c_title=$(echo "$closest" | jq -r '.title')
         c_ep=$(echo "$closest" | jq -r '.next_episode')
         c_air=$(echo "$closest" | jq -r '.airing_at')
-        c_rem=$((c_air - NOW_TS))
+        c_rem=$((c_air - NOW))
         c_rem_fmt=$(format_duration "$c_rem")
-        
-        # Determine how many total upcoming we have (optional but good for tooltip)
+
         TOOLTIP="No episodes ready.\nNext: $c_title [Ep $c_ep] in $c_rem_fmt${BINGE_TEXT}"
-        echo "{\"text\": \"0\", \"tooltip\": \"$TOOLTIP\", \"class\": \"none\"}"
+        echo "{\"text\": \" \", \"tooltip\": \"$TOOLTIP\", \"class\": \"none\"}"
     fi
     exit 0
 fi

@@ -9,7 +9,7 @@ local CACHE_DIR = ANILIST_DIR .. "/cache"
 local HISTORY_FILE = CACHE_DIR .. "/history.txt"
 local STOP_BINGE_FILE = ANILIST_DIR .. "/cache/stop_binge"
 local MIN_SAVE_PROGRESS = 5 -- Save if progress is greater than this (percent)
-local MAX_SAVE_PROGRESS = 95 -- Save if progress is less than this (percent)
+local MAX_SAVE_PROGRESS = 98 -- Save if progress is less than this (percent) — 95+ means nearly done, don't resume
 local MIN_RESUME_SECONDS = 10 -- Don't resume if saved time is less than this
 
 -- In-memory state

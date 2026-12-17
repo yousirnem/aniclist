@@ -102,7 +102,7 @@ if [[ $# -ge 1 && "$1" =~ ^[0-9]+$ ]]; then
   [[ -z "$score_input" ]] && exit 0
 
   [[ "$score_input" =~ $score_regex ]] || {
-    dunstify -u critical "AniList" "Invalid score format"
+    notify -u critical "AniList" "Invalid score format"
     exit 1
   }
 
@@ -115,9 +115,9 @@ if [[ $# -ge 1 && "$1" =~ ^[0-9]+$ ]]; then
   update=$(call_api "$save_score_mutation" "$variables")
 
   if echo "$update" | jq -e '.data.SaveMediaListEntry.id' > /dev/null; then
-    dunstify -u low "AniList" "$anime_name → $score_input"
+    notify -u low "AniList" "$anime_name → $score_input"
   else
-    dunstify -u critical "AniList" "Failed to score $anime_name"
+    notify -u critical "AniList" "Failed to score $anime_name"
   fi
 
   exit 0
@@ -162,7 +162,7 @@ else
 fi
 
 [[ -z "$completed_list" ]] && {
-  dunstify -u low "AniList" "No anime to score in $mode mode"
+  notify -u low "AniList" "No anime to score in $mode mode"
   exit 0
 }
 
@@ -194,6 +194,6 @@ while IFS= read -r entry; do
   update=$(call_api "$save_score_mutation" "$variables")
 
   if echo "$update" | jq -e '.data.SaveMediaListEntry.id' > /dev/null; then
-    dunstify -u low "AniList" "$anime_name → $score_input"
+    notify -u low "AniList" "$anime_name → $score_input"
   fi
 done <<< "$shuffled_list"

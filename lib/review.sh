@@ -20,7 +20,7 @@ list=$(echo "$response" | jq -r '
 ' || true)
 
 [[ -z "$list" ]] && {
-  dunstify -u low "AniList" "No completed anime found to review"
+  notify -u low "AniList" "No completed anime found to review"
   exit 0
 }
 
@@ -69,7 +69,7 @@ body=$(grep -v "^#" "$tmp_file" | sed '/^[[:space:]]*$/d' | tr '\n' ' ' | sed 's
 rm "$tmp_file"
 
 [[ -z "$body" ]] && {
-  dunstify -u low "AniList" "Review body is empty, cancelling"
+  notify -u low "AniList" "Review body is empty, cancelling"
   exit 0
 }
 
@@ -86,7 +86,7 @@ variables=$(jq -n \
 update=$(call_api "$mutation" "$variables")
 
 if echo "$update" | jq -e '.data.SaveReview.id' > /dev/null; then
-  dunstify -u low "AniList" "Review for $anime_name saved!"
+  notify -u low "AniList" "Review for $anime_name saved!"
 else
-  dunstify -u critical "AniList" "Failed to save review"
+  notify -u critical "AniList" "Failed to save review"
 fi

@@ -5,6 +5,26 @@ source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/utils.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/api.sh"
 
+notify() {
+  local urgency="$1"
+  local title="$2"
+  local body="${3:-}"
+
+  if command -v notify-send >/dev/null 2>&1; then
+    if [[ -n "$body" ]]; then
+      notify-send -u "$urgency" "$title" "$body" 2>/dev/null || printf '%s: %s\n' "$title" "$body" >&2
+    else
+      notify-send -u "$urgency" "$title" 2>/dev/null || printf '%s\n' "$title" >&2
+    fi
+  else
+    if [[ -n "$body" ]]; then
+      printf '%s: %s\n' "$title" "$body" >&2
+    else
+      printf '%s\n' "$title" >&2
+    fi
+  fi
+}
+
 if [[ ! -f "$TOKEN_FILE" ]]; then
   bash "$LIB_DIR/auth.sh" || exit 1
 fi
@@ -17,14 +37,10 @@ genre=""
 format=""
 choice=""
 
-# Parse arguments
+# Parse arguments ($1 is "new", so start at index 1)
 args=("$@")
-i=1 # Start from 1 because $0 is new when sourced? No, wait. 
-# In bin/anilist: source "$LIB_DIR/new.sh"
-# So positional parameters of the parent are available.
-# $1 is "new"
-
-while [[ $i -lt $# ]]; do
+i=1
+while [[ $i -lt ${#args[@]} ]]; do
   case "${args[$i]}" in
     search)
       choice="Search"
@@ -33,32 +49,27 @@ while [[ $i -lt $# ]]; do
       choice="Recommendations"
       ;;
     --year)
-      ((i++))
+      (( ++i < ${#args[@]} )) || { notify "low" "AniList" "Missing value for --year"; exit 1; }
       year="${args[$i]}"
       ;;
     --season)
-      ((i++))
-      season="${args[$i]}"
+      (( ++i < ${#args[@]} )) || { notify "low" "AniList" "Missing value for --season"; exit 1; }
+      season="${args[$i]^^}"
       ;;
     --genre)
-      ((i++))
+      (( ++i < ${#args[@]} )) || { notify "low" "AniList" "Missing value for --genre"; exit 1; }
       genre="${args[$i]}"
       ;;
     --format)
-      ((i++))
-      format="${args[$i]}"
+      (( ++i < ${#args[@]} )) || { notify "low" "AniList" "Missing value for --format"; exit 1; }
+      format="${args[$i]^^}"
       ;;
     *)
-      if [[ -z "$choice" ]]; then
-        # Default to search if first arg is not a command
-        choice="Search"
-        search="${args[$i]}"
-      else
-        search="$search ${args[$i]}"
-      fi
+      choice="${choice:-Search}"
+      search="${search:+$search }${args[$i]}"
       ;;
   esac
-  ((i++))
+  ((++i))
 done
 
 # If no choice made via args, ask via rofi
@@ -72,7 +83,7 @@ fi
 if [[ "$choice" == "Current Season" || "$choice" == "Upcoming Season" ]]; then
   month=$(date +%m)
   year=$(date +%Y)
-  
+
   # Determine current season
   if [[ "$month" =~ ^(01|02|03)$ ]]; then current_season="WINTER"
   elif [[ "$month" =~ ^(04|05|06)$ ]]; then current_season="SPRING"
@@ -100,10 +111,15 @@ if [[ "$choice" == "Search" ]]; then
     [ -z "$search" ] && exit 0
   fi
 
+  if [[ -n "$year" && ! "$year" =~ ^[0-9]{4}$ ]]; then
+    notify "low" "AniList" "Invalid year: $year"
+    exit 1
+  fi
+
   # AniList search query
   query=$(get_new_search_query)
-  
-  # Build variables JSON with jq
+
+  # Build variables JSON with jq and omit null filters so AniList ignores unset fields
   variables=$(jq -n \
     --arg s "$search" \
     --arg sn "$season" \
@@ -116,14 +132,20 @@ if [[ "$choice" == "Search" ]]; then
       seasonYear: $y,
       genre: (if $g == "" then null else $g end),
       format: (if $f == "" then null else $f end)
-    }')
-    
+    } | with_entries(select(.value != null))')
+
   response=$(call_api "$query" "$variables")
+
+  if echo "$response" | jq -e '.errors != null' >/dev/null 2>&1; then
+    err_msg=$(echo "$response" | jq -r '.errors[0].message // "API error"')
+    notify "low" "AniList Error" "$err_msg"
+    exit 1
+  fi
 
   # Parse results
   mapfile -t results < <(
     echo "$response" | jq -r '
-      .data.Page.media[]
+      (.data.Page.media // [])[]
       | "\(.id)::\(.title.romaji // .title.english // .title.native)"
     '
   )
@@ -140,10 +162,16 @@ elif [[ "$choice" == "Recommendations" ]]; then
   variables="{}"
   response=$(call_api "$query" "$variables")
 
+  if echo "$response" | jq -e '.errors != null' >/dev/null 2>&1; then
+    err_msg=$(echo "$response" | jq -r '.errors[0].message // "API error"')
+    notify "low" "AniList Error" "$err_msg"
+    exit 1
+  fi
+
   # Parse and filter results
   mapfile -t results < <(
     echo "$response" | jq -r --argjson watched_ids "$user_anime_ids" '
-      .data.Page.recommendations | map(
+      (.data.Page.recommendations // []) | map(
         select(.mediaRecommendation.id as $id | $watched_ids | index($id) | not)
       )[] | .mediaRecommendation | "\(.id)::\(.title.romaji // .title.english // .title.native)"
     '
@@ -153,7 +181,7 @@ fi
 count="${#results[@]}"
 
 if [ "$count" -eq 0 ]; then
-  dunstify -u low "AniList" "No results found"
+  notify "low" "AniList" "No results found"
   exit 1
 fi
 
@@ -185,5 +213,5 @@ ani-cli "$search_name" \
 mutation=$(get_save_media_list_entry_mutation)
 variables=$(jq -n --argjson mediaId "$media_id" '{mediaId: $mediaId, status: "CURRENT"}')
 call_api "$mutation" "$variables" > /dev/null
-dunstify -u low "✅ $title → Watching"
+notify "low" "✅ $title → Watching"
 rm -f "$CACHE_DIR/waybar_unwatched.json"
