@@ -10,22 +10,22 @@ REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 : "${PREFIX:=/usr}"
 
 BIN_DIR="${DESTDIR}${PREFIX}/bin"
-SHARE_DIR="${DESTDIR}${PREFIX}/share/anilist"
+SHARE_DIR="${DESTDIR}${PREFIX}/share/aniclist"
 PIXMAPS_DIR="${DESTDIR}${PREFIX}/share/pixmaps"
 APPS_DIR="${DESTDIR}${PREFIX}/share/applications"
 
-echo "🚀 Installing anilist-cli from $REPO_ROOT"
+echo "🚀 Installing aniclist-cli from $REPO_ROOT"
 echo "   PREFIX=$PREFIX  DESTDIR=${DESTDIR:-<none>}"
 
 # 1. Directories
 echo "📁 Creating directories..."
 mkdir -p "$BIN_DIR" "$SHARE_DIR/lib" "$SHARE_DIR/mpv" "$PIXMAPS_DIR" "$APPS_DIR"
 
-# 2. Main executable → /usr/bin/anilist
+# 2. Main executable → /usr/bin/aniclist
 echo "📋 Installing binary..."
-install -Dm755 "$REPO_ROOT/bin/anilist" "$BIN_DIR/anilist"
+install -Dm755 "$REPO_ROOT/bin/aniclist" "$BIN_DIR/anilist"
 
-# 3. Library scripts → /usr/share/anilist/lib/
+# 3. Library scripts → /usr/share/aniclist/lib/
 echo "📋 Installing lib scripts..."
 shopt -s nullglob
 lib_files=("$REPO_ROOT/lib/"*.sh "$REPO_ROOT/lib/"*.py)
@@ -36,7 +36,7 @@ else
     echo "⚠️  No .sh/.py files found in lib/" >&2
 fi
 
-# 4. MPV Lua scripts → /usr/share/anilist/mpv/
+# 4. MPV Lua scripts → /usr/share/aniclist/mpv/
 echo "📋 Installing mpv scripts..."
 shopt -s nullglob
 mpv_files=("$REPO_ROOT/mpv/"*.lua)
@@ -45,19 +45,19 @@ if (( ${#mpv_files[@]} > 0 )); then
     install -Dm644 -t "$SHARE_DIR/mpv/" "${mpv_files[@]}"
 fi
 
-# 5. Desktop file → /usr/share/applications/anilist.desktop
+# 5. Desktop file → /usr/share/applications/aniclist.desktop
 echo "📋 Installing desktop entry..."
-install -Dm644 "$REPO_ROOT/anilist.desktop" "$APPS_DIR/anilist.desktop"
+install -Dm644 "$REPO_ROOT/aniclist.desktop" "$APPS_DIR/aniclist.desktop"
 
-# 6. Icon → /usr/share/pixmaps/anilist.png  (if present in repo)
-if [[ -f "$REPO_ROOT/anilist.png" ]]; then
+# 6. Icon → /usr/share/pixmaps/aniclist.png  (if present in repo)
+if [[ -f "$REPO_ROOT/aniclist.png" ]]; then
     echo "📋 Installing icon..."
-    install -Dm644 "$REPO_ROOT/anilist.png" "$PIXMAPS_DIR/anilist.png"
+    install -Dm644 "$REPO_ROOT/aniclist.png" "$PIXMAPS_DIR/aniclist.png"
 fi
 
 # 7. First-run: set up user credential template if running as a real user
 if [[ -z "$DESTDIR" && -n "${HOME:-}" && "$PREFIX" == "/usr" ]]; then
-    USER_CFG_DIR="$HOME/.config/anilist"
+    USER_CFG_DIR="$HOME/.config/aniclist"
     USER_CFG_FILE="$USER_CFG_DIR/config.sh"
     if [[ ! -f "$USER_CFG_FILE" ]]; then
         echo ""
@@ -74,7 +74,7 @@ CLIENT_SECRET="your_client_secret_here"
 REDIRECT_URI="peace"
 EOF
         chmod 600 "$USER_CFG_FILE"
-        echo "   Edit $USER_CFG_FILE then run: anilist auth"
+        echo "   Edit $USER_CFG_FILE then run: aniclist auth"
     fi
 fi
 
@@ -91,4 +91,4 @@ fi
 
 echo ""
 echo "✅ Installation complete!"
-echo "   Run 'anilist auth' to authenticate."
+echo "   Run 'aniclist auth' to authenticate."

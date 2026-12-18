@@ -14,7 +14,7 @@ list_settings() {
 case "${2:-}" in
     set)
         if [[ -z "${3:-}" || -z "${4:-}" ]]; then
-            echo "Usage: anilist config set <key> <value>"
+            echo "Usage: aniclist config set <key> <value>"
             exit 1
         fi
         set_setting "$3" "$4"
@@ -22,7 +22,7 @@ case "${2:-}" in
     ;;
     get)
         if [[ -z "${3:-}" ]]; then
-            echo "Usage: anilist config get <key>"
+            echo "Usage: aniclist config get <key>"
             exit 1
         fi
         get_setting "$3"

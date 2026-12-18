@@ -10,10 +10,10 @@ CLIENT_ID = "1496265192202567700"
 
 def log(msg):
     home = os.getenv("HOME")
-    log_file = os.path.join(home, ".local/share/anilist/logs/discord-rpc.log")
+    log_file = os.path.join(home, ".local/share/aniclist/logs/aniclist.log")
     os.makedirs(os.path.dirname(log_file), exist_ok=True)
     with open(log_file, "a") as f:
-        f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}\n")
+        f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] [discord-rpc] {msg}\n")
 
 def get_ipc_path():
     runtime_dir = os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}')

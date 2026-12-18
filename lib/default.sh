@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "Usage: anilist [command]"
+echo "Usage: aniclist [command]"
 echo ""
 echo "Available commands:"
 echo "  watching  - Watch an episode from your current Watching list"

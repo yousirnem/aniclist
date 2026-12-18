@@ -52,8 +52,8 @@ end
 
 local function init_state()
     -- Try environment variables first
-    local id = os.getenv("ANILIST_ID")
-    local ep = os.getenv("ANILIST_EPISODE")
+    local id = os.getenv("ANICLIST_ID")
+    local ep = os.getenv("ANICLIST_EPISODE")
 
     if not id then
         local title = mp.get_property("media-title") or ""

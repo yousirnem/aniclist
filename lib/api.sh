@@ -7,14 +7,12 @@ source "${SCRIPT_DIR}/config.sh"
 
 # Ensure defaults exist if not set in config.sh
 : "${API:=https://graphql.anilist.co}"
-: "${LOG_FILE:=/tmp/anilist.log}"
+: "${LOG_FILE:=/tmp/aniclist.log}"
 : "${TOKEN_FILE:=}"
 
-mkdir -p "$(dirname -- "$LOG_FILE")"
+LOG_SOURCE="${LOG_SOURCE:-api}"
 
-_log() {
-  printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG_FILE"
-}
+mkdir -p "$(dirname -- "$LOG_FILE")"
 
 _notify_critical() {
   local title="$1"

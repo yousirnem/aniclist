@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export LOG_SOURCE="new"
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/utils.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/api.sh"
@@ -202,9 +203,9 @@ search_name=$(map_name "$title" "to_ani_cli")
 
 # Play with ani-cli
 echo "🎬 Playing $title (newly added)" >> "$LOG_FILE"
-export ANILIST_ID="$media_id"
-export ANILIST_EPISODE="1"
-export ANILIST_NAME="$title"
+export ANICLIST_ID="$media_id"
+export ANICLIST_EPISODE="1"
+export ANICLIST_NAME="$title"
 ani-cli "$search_name" \
   --no-detach \
   --exit-after-play

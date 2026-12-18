@@ -32,7 +32,7 @@ clean_search_term() {
 map_name() {
   local identifier="$1"
   local direction="${2:-to_ani_cli}"
-  local exceptions_file="$HOME/.local/share/anilist/data/namings-exceptions"
+  local exceptions_file="$HOME/.local/share/aniclist/data/namings-exceptions"
 
   [[ ! -f "$exceptions_file" ]] && {
     if [[ "$direction" == "to_ani_cli" ]]; then

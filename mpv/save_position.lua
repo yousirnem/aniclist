@@ -4,7 +4,7 @@
 local utils = require 'mp.utils'
 
 -- Configuration
-local ANILIST_DIR = os.getenv("HOME") .. "/.local/share/anilist"
+local ANILIST_DIR = os.getenv("HOME") .. "/.local/share/aniclist"
 local CACHE_DIR = ANILIST_DIR .. "/cache"
 local HISTORY_FILE = CACHE_DIR .. "/history.txt"
 local STOP_BINGE_FILE = ANILIST_DIR .. "/cache/stop_binge"
@@ -20,7 +20,7 @@ local seek_target_time = nil
 local playback_observer_id = nil
 local file_end_reason = nil
 
-mp.msg.info("Anilist Save/Load Script: Initializing.")
+mp.msg.info("Aniclist Save/Load Script: Initializing.")
 os.execute("mkdir -p '" .. CACHE_DIR .. "'")
 
 ---
@@ -182,4 +182,4 @@ mp.register_event("shutdown", on_shutdown)
 mp.register_event("start-file", on_file_start)
 mp.register_event("end-file", on_end_file)
 
-mp.msg.info("Anilist Save/Load Script: Loaded and ready.")
+mp.msg.info("Aniclist Save/Load Script: Loaded and ready.")

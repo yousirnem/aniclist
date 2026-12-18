@@ -1,11 +1,11 @@
 local utils = require 'mp.utils'
 
 -- Configuration
-local binge_mode = os.getenv("ANILIST_BINGE_MODE") == "1"
+local binge_mode = os.getenv("ANICLIST_BINGE_MODE") == "1"
 local home = os.getenv("HOME")
-local BASE_PATH = home .. "/.local/share/anilist"
-local LIB_DIR = home .. "/Repositorios/anilist/lib"
-local LOG_FILE = BASE_PATH .. "/logs/aniskip.log"
+local LIB_DIR_SYS = "/usr/share/aniclist/lib"
+local LIB_DIR = (io.open(LIB_DIR_SYS .. "/update.sh", "r") and LIB_DIR_SYS or home .. "/.local/share/aniclist/lib")
+local LOG_FILE = home .. "/.local/share/aniclist/logs/aniclist.log"
 
 if binge_mode then
     print("AniSkip: Binge mode detected. AniSkip disabled.")
@@ -14,7 +14,7 @@ end
 
 -- Ensure logs directory exists
 utils.subprocess({
-    args = { "mkdir", "-p", BASE_PATH .. "/logs" },
+    args = { "mkdir", "-p", home .. "/.local/share/aniclist/logs" },
     cancellable = false,
 })
 
@@ -136,9 +136,9 @@ end
 function fetch_skip_times()
     if state.fetching then return end
     
-    state.anime_id = os.getenv("ANILIST_ID")
-    state.episode = os.getenv("ANILIST_EPISODE")
-    state.name = os.getenv("ANILIST_NAME")
+    state.anime_id = os.getenv("ANICLIST_ID")
+    state.episode = os.getenv("ANICLIST_EPISODE")
+    state.name = os.getenv("ANICLIST_NAME")
 
     if not state.anime_id or not state.episode then
         local title = mp.get_property("media-title") or ""

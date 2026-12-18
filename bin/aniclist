@@ -9,10 +9,10 @@ fi
 
 # ---------------------------------------------------------------------------
 # Library location
-# Installed path:   /usr/share/anilist/lib   (set by PKGBUILD)
+# Installed path:   /usr/share/aniclist/lib   (set by PKGBUILD)
 # Dev/repo fallback: <repo-root>/lib
 # ---------------------------------------------------------------------------
-SYSTEM_LIB="/usr/share/anilist/lib"
+SYSTEM_LIB="/usr/share/aniclist/lib"
 REPO_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" 2>/dev/null && pwd)" || REPO_LIB=""
 
 if [[ -f "$SYSTEM_LIB/config.sh" ]]; then
@@ -20,7 +20,7 @@ if [[ -f "$SYSTEM_LIB/config.sh" ]]; then
 elif [[ -n "$REPO_LIB" && -f "$REPO_LIB/config.sh" ]]; then
     LIB_DIR="$REPO_LIB"
 else
-    echo "❌ Error: anilist lib not found (checked $SYSTEM_LIB and repo path)." >&2
+    echo "❌ Error: aniclist lib not found (checked $SYSTEM_LIB and repo path)." >&2
     echo "   Install via PKGBUILD or run from the repository root." >&2
     exit 1
 fi

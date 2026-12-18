@@ -5,7 +5,7 @@ You would need to manually add the waybar-module to your waybar config if you wa
 After this now you can:
 - Track your anime automatically
 - Watch your airing anime (waybar module to display when a episode is avalible)
-- Binge pending anime 
+- Binge anime from plan to watch 
 - Rate and Review your watched anime
 - Show on your discord activity what you are watching
 - Start new anime (browse search/recommendations/seasonal)

@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-LOG="$HOME/.local/share/anilist/logs/update-debug.log"
-mkdir -p "$(dirname "$LOG")"
-exec >> "$LOG" 2>&1
-echo "---- $(date) ----"
+export LOG_SOURCE="update"
 
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 source "$LIB_DIR/utils.sh"
 source "$LIB_DIR/api.sh"
+
+mkdir -p "$LOGS_DIR"
+exec >> "$LOG_FILE" 2>&1
+_log "---- $(date) ----"
 
 # Input arguments
 NAME="$1"

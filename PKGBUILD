@@ -13,8 +13,8 @@ optdepends=(
     'python: Discord Rich Presence support'
 )
 makedepends=('git')
-provides=('anilist-cli')
-conflicts=('anilist-cli')
+provides=('aniclist-cli')
+conflicts=('aniclist-cli')
 source=("$pkgname::git+${url}.git")
 sha256sums=('SKIP')
 

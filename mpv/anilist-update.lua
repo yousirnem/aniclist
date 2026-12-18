@@ -1,15 +1,15 @@
 local utils = require("mp.utils")
 local home = os.getenv("HOME")
 -- Prefer the system-wide install; fall back to a local dev install
-local LIB_PATH = "/usr/share/anilist/lib"
+local LIB_PATH = "/usr/share/aniclist/lib"
 local test = io.open(LIB_PATH .. "/update.sh", "r")
 if test then
     test:close()
 else
-    LIB_PATH = home .. "/.local/share/anilist/lib"
+    LIB_PATH = home .. "/.local/share/aniclist/lib"
 end
 local UPDATE_SH = LIB_PATH .. "/update.sh"
-local LOG_FILE  = home .. "/.local/share/anilist/logs/anilist-update.log"
+local LOG_FILE  = home .. "/.local/share/aniclist/logs/aniclist.log"
 
 -- ensure log directory exists
 utils.subprocess({
@@ -18,10 +18,10 @@ utils.subprocess({
 })
 
 local function log(msg)
-    mp.msg.info("anilist-update.lua: " .. msg)
+    mp.msg.info("aniclist-update.lua: " .. msg)
     local f = io.open(LOG_FILE, "a")
     if f then
-        f:write(os.date("[%Y-%m-%d %H:%M:%S] ") .. msg .. "\n")
+        f:write(os.date("[%Y-%m-%d %H:%M:%S]") .. " [mpv-update] " .. msg .. "\n")
         f:close()
     end
 end
@@ -95,10 +95,10 @@ local function check_and_update()
         local id, anime, episode = parse_media_title(title)
 
         -- Prefer env vars injected by binge/watching scripts over parsed title data.
-        -- ANILIST_ID is always reliable; ANILIST_EPISODE matches what was requested.
-        local env_id      = os.getenv("ANILIST_ID")
-        local env_episode = os.getenv("ANILIST_EPISODE")
-        local env_name    = os.getenv("ANILIST_NAME")
+        -- ANICLIST_ID is always reliable; ANICLIST_EPISODE matches what was requested.
+        local env_id      = os.getenv("ANICLIST_ID")
+        local env_episode = os.getenv("ANICLIST_EPISODE")
+        local env_name    = os.getenv("ANICLIST_NAME")
 
         if env_id and env_id ~= "" then
             id = env_id
@@ -111,7 +111,7 @@ local function check_and_update()
         end
 
         if not episode then
-            log("Episode not found in title and ANILIST_EPISODE not set: " .. title)
+            log("Episode not found in title and ANICLIST_EPISODE not set: " .. title)
             return
         end
 

@@ -1,4 +1,4 @@
-local binge_mode = os.getenv("ANILIST_BINGE_MODE") == "1"
+local binge_mode = os.getenv("ANICLIST_BINGE_MODE") == "1"
 
 if binge_mode then
     mp.msg.info("Binge mode detected. Autoskip disabled.")
@@ -9,7 +9,9 @@ local utils = require("mp.utils")
 
 local data_path = os.getenv("HOME") .. "/.config/ani-skip/custom.json"
 local home = os.getenv("HOME")
-local BASE_PATH = home .. "/.local/share/anilist"
+local LIB_DIR = "/usr/share/aniclist/lib"
+local test_f = io.open(LIB_DIR .. "/update.sh", "r")
+if test_f then test_f:close() else LIB_DIR = home .. "/.local/share/aniclist/lib" end
 
 local state = {
     anime_id = nil,
@@ -48,7 +50,7 @@ end
 local function trigger_update()
     if not state.name or not state.episode or not state.anime_id then return end
     mp.msg.info("Triggering AniList update for episode " .. state.episode)
-    local lib_dir = home .. "/Repositorios/anilist/lib"
+    local lib_dir = LIB_DIR
     utils.subprocess_detached({
         args = { "bash", lib_dir .. "/update.sh", state.name, state.episode, state.anime_id },
     })
@@ -112,7 +114,7 @@ local function preload_next()
     state.preloading = true
     
     local next_ep = tonumber(state.episode) + 1
-    local lib_dir = home .. "/Repositorios/anilist/lib"
+    local lib_dir = LIB_DIR
     local command = {
         name = "subprocess",
         args = { "bash", lib_dir .. "/preload.sh", state.name, tostring(next_ep), state.anime_id or "" },

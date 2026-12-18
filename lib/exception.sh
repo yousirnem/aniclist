@@ -4,7 +4,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/utils.sh"
 
-EXCEPTIONS_FILE="$HOME/.local/share/anilist/data/namings-exceptions"
+EXCEPTIONS_FILE="$HOME/.local/share/aniclist/data/namings-exceptions"
 mkdir -p "$(dirname "$EXCEPTIONS_FILE")"
 touch "$EXCEPTIONS_FILE"
 
@@ -75,7 +75,7 @@ exception_remove() {
 }
 
 # ---------------------------------------------------------------
-# Dispatch — args come in as $2, $3, $4 from bin/anilist
+# Dispatch — args come in as $2, $3, $4 from bin/aniclist
 # ---------------------------------------------------------------
 subcmd="${2:-}"
 
@@ -90,16 +90,16 @@ case "$subcmd" in
         exception_list
         ;;
     *)
-        echo "Usage: anilist exception <add|remove|list>"
+        echo "Usage: aniclist exception <add|remove|list>"
         echo ""
         echo "  add [<anilist-key> <ani-cli-term>]   Map an AniList title/ID to an ani-cli search term"
         echo "  remove [<anilist-key>]               Remove an exception entry"
         echo "  list                                  Show all exceptions"
         echo ""
         echo "Examples:"
-        echo "  anilist exception add 'MASHLE: Kami Shinkakusha Kouho Senbatsu Shiken-hen' 'MASHLE:2'"
-        echo "  anilist exception add 166610 'MASHLE:2'"
-        echo "  anilist exception remove 166610"
+        echo "  aniclist exception add 'MASHLE: Kami Shinkakusha Kouho Senbatsu Shiken-hen' 'MASHLE:2'"
+        echo "  aniclist exception add 166610 'MASHLE:2'"
+        echo "  aniclist exception remove 166610"
         exit 1
         ;;
 esac

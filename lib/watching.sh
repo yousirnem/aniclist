@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export LOG_SOURCE="watching"
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/utils.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/api.sh"
@@ -116,9 +117,9 @@ play_entry() {
   IFS='|' read -r anime last media_id target_ep search_name <<<"${ready_list[$idx]}"
 
   echo "Playing $anime episode $target_ep" >> "$LOG_FILE"
-  export ANILIST_ID="$media_id"
-  export ANILIST_EPISODE="$target_ep"
-  export ANILIST_NAME="$anime"
+  export ANICLIST_ID="$media_id"
+  export ANICLIST_EPISODE="$target_ep"
+  export ANICLIST_NAME="$anime"
 
   while true; do
     # Parse selection index if provided (e.g., "Anime Name:2")

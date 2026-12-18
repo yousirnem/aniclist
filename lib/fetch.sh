@@ -6,7 +6,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/utils.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/api.sh"
 
 # User-specific cache for final result (e.g., for waybar)
-CACHE_DIR_WIDGET="$HOME/.cache/anilist"
+CACHE_DIR_WIDGET="$HOME/.cache/aniclist"
 CACHE_FILE_WIDGET="$CACHE_DIR_WIDGET/next_episode.json"
 mkdir -p "$CACHE_DIR_WIDGET"
 

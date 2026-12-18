@@ -6,16 +6,16 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Installed locations (matches install.sh system paths)
-SYSTEM_BIN="/usr/bin/anilist"
-SYSTEM_LIB="/usr/share/anilist/lib"
-SYSTEM_MPV="/usr/share/anilist/mpv"
-SYSTEM_DESKTOP="/usr/share/applications/anilist.desktop"
+SYSTEM_BIN="/usr/bin/aniclist"
+SYSTEM_LIB="/usr/share/aniclist/lib"
+SYSTEM_MPV="/usr/share/aniclist/mpv"
+SYSTEM_DESKTOP="/usr/share/applications/aniclist.desktop"
 
 # Local-user fallbacks (dev install via install.sh without root)
-LOCAL_BIN="$HOME/.local/bin/anilist"
-LOCAL_LIB="$HOME/.local/share/anilist/lib"
+LOCAL_BIN="$HOME/.local/bin/aniclist"
+LOCAL_LIB="$HOME/.local/share/aniclist/lib"
 LOCAL_MPV="$HOME/.config/mpv/scripts"
-LOCAL_DESKTOP="$HOME/.local/share/applications/anilist.desktop"
+LOCAL_DESKTOP="$HOME/.local/share/applications/aniclist.desktop"
 
 echo "🔄 Syncing live files back to $REPO_ROOT..."
 mkdir -p "$REPO_ROOT/bin" "$REPO_ROOT/lib" "$REPO_ROOT/mpv"
@@ -23,8 +23,8 @@ mkdir -p "$REPO_ROOT/bin" "$REPO_ROOT/lib" "$REPO_ROOT/mpv"
 # Main executable
 for src in "$SYSTEM_BIN" "$LOCAL_BIN"; do
     if [[ -e "$src" ]]; then
-        cp -fL "$src" "$REPO_ROOT/bin/anilist"
-        echo "  bin/anilist ← $src"
+        cp -fL "$src" "$REPO_ROOT/bin/aniclist"
+        echo "  bin/aniclist ← $src"
         break
     fi
 done
@@ -56,8 +56,8 @@ done
 # Desktop file — system version already has correct /usr/bin paths; just copy
 for src in "$SYSTEM_DESKTOP" "$LOCAL_DESKTOP"; do
     if [[ -f "$src" ]]; then
-        cp -f "$src" "$REPO_ROOT/anilist.desktop"
-        echo "  anilist.desktop ← $src"
+        cp -f "$src" "$REPO_ROOT/aniclist.desktop"
+        echo "  aniclist.desktop ← $src"
         break
     fi
 done

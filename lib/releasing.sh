@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export LOG_SOURCE="releasing"
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 source "$(dirname "$0")/api.sh"
 

@@ -1,20 +1,20 @@
 local utils = require("mp.utils")
 local home = os.getenv("HOME")
 -- Prefer the system-wide install; fall back to a local dev install
-local LIB_PATH = "/usr/share/anilist/lib"
+local LIB_PATH = "/usr/share/aniclist/lib"
 local test = io.open(LIB_PATH .. "/discord_rpc.py", "r")
 if test then
     test:close()
 else
-    LIB_PATH = home .. "/.local/share/anilist/lib"
+    LIB_PATH = home .. "/.local/share/aniclist/lib"
 end
-local LOG_FILE = home .. "/.local/share/anilist/logs/discord-rpc-lua.log"
+local LOG_FILE = home .. "/.local/share/aniclist/logs/aniclist.log"
 local DISCORD_CLIENT_ID = "1344445354972151869"
 
 local function log(msg)
     local f = io.open(LOG_FILE, "a")
     if f then
-        f:write(os.date("[%Y-%m-%d %H:%M:%S] ") .. msg .. "\n")
+        f:write(os.date("[%Y-%m-%d %H:%M:%S]") .. " [discord-rpc-lua] " .. msg .. "\n")
         f:close()
     end
 end
@@ -26,8 +26,8 @@ local state = {
 local function update_rpc()
     log("Update RPC triggered")
     
-    local name = os.getenv("ANILIST_NAME")
-    local ep = os.getenv("ANILIST_EPISODE")
+    local name = os.getenv("ANICLIST_NAME")
+    local ep = os.getenv("ANICLIST_EPISODE")
     
     if not name then
         local title = mp.get_property("media-title")

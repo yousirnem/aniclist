@@ -16,7 +16,7 @@ _print_credentials_guide() {
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 You need to create an AniList API client and add your credentials
-to:  ~/.config/anilist/config.sh
+to:  ~/.config/aniclist/config.sh
 
 Steps:
   1. Go to https://anilist.co/settings/developer
@@ -28,15 +28,15 @@ Steps:
 
 Then create the file:
 
-  mkdir -p ~/.config/anilist
-  cat > ~/.config/anilist/config.sh << 'CONF'
+  mkdir -p ~/.config/aniclist
+  cat > ~/.config/aniclist/config.sh << 'CONF'
 CLIENT_ID="your_client_id_here"
 CLIENT_SECRET="your_client_secret_here"
 REDIRECT_URI="peace"
 CONF
-  chmod 600 ~/.config/anilist/config.sh
+  chmod 600 ~/.config/aniclist/config.sh
 
-Then run:  anilist auth
+Then run:  aniclist auth
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 EOF

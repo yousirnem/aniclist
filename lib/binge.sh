@@ -4,6 +4,7 @@
 
 set -euo pipefail
 
+export LOG_SOURCE="binge"
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/utils.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/api.sh"
@@ -147,10 +148,10 @@ while true; do
     echo "🎬 Playing $anime episode $target_ep" >> "$LOG_FILE"
     
     # Export metadata for MPV scripts
-    export ANILIST_ID="$media_id"
-    export ANILIST_EPISODE="$target_ep"
-    export ANILIST_NAME="$anime"
-    export ANILIST_BINGE_MODE="1"
+    export ANICLIST_ID="$media_id"
+    export ANICLIST_EPISODE="$target_ep"
+    export ANICLIST_NAME="$anime"
+    export ANICLIST_BINGE_MODE="1"
 
     # Build ani-cli arguments cleanly as an array so multi-word titles stay intact
     ani_args=(
