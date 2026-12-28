@@ -3,10 +3,8 @@
 # Normalize string
 # Lowercase, remove special characters and extra spaces
 prompt_url() {
-  if command -v rofi >/dev/null 2>&1; then
-    rofi -dmenu \
-      -p "Paste AniList redirect URL" \
-      -lines 0
+  if command -v wofi >/dev/null 2>&1; then
+    wofi --dmenu --prompt "Paste AniList redirect URL"
   else
     read -rp "Paste the full redirected URL: " URL
     printf '%s\n' "$URL"

@@ -30,7 +30,7 @@ while IFS='|' read -r media_id title progress; do
 done <<< "$list"
 menu_options+="Exit"
 
-choice=$(echo -e "$menu_options" | rofi -dmenu -i -p "Select anime to move to WATCHING")
+choice=$(echo -e "$menu_options" | wofi --dmenu --insensitive --prompt "Select anime to move to WATCHING")
 
 if [[ -z "$choice" || "$choice" == "Exit" ]]; then
   exit 0

@@ -25,19 +25,19 @@ list=$(echo "$response" | jq -r '
   exit 0
 }
 
-selection=$(printf "%s\n" "$list" | rofi -dmenu -i -p "Review Anime")
+selection=$(printf "%s\n" "$list" | wofi --dmenu --insensitive --prompt "Review Anime")
 [[ -z "$selection" ]] && exit 0
 
 anime_name="${selection%%|*}"
 media_id="${selection##*|}"
 
 # Get summary
-summary=$(rofi -dmenu -i -p "Review Summary (Short)")
+summary=$(wofi --dmenu --insensitive --prompt "Review Summary (Short)")
 [[ -z "$summary" ]] && exit 0
 
 # Get score (AniList reviews use 0-100 score internally usually, or 0-10 depending on format)
 # We'll use a simple 0-100 prompt
-score=$(rofi -dmenu -i -p "Review Score (0-100)")
+score=$(wofi --dmenu --insensitive --prompt "Review Score (0-100)")
 [[ -z "$score" || ! "$score" =~ ^[0-9]+$ ]] && exit 0
 
 # Get body via $EDITOR

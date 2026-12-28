@@ -95,7 +95,7 @@ case "${1:-}" in
         ;;
     debug)
         echo "🔍 Checking dependencies..."
-        deps=(curl jq mpv rofi ani-cli dunstify notify-send)
+        deps=(curl jq mpv wofi ani-cli dunstify notify-send)
         for dep in "${deps[@]}"; do
             if command -v "$dep" >/dev/null 2>&1; then
                 echo "  ✅ $dep"

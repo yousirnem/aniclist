@@ -26,7 +26,7 @@ variables=$(jq -n --arg userName "$USER_ID" --arg status "CURRENT" '{userName: $
 response=$(call_api "$query" "$variables")
 
 # Get only_airing setting
-only_airing=$(get_setting "only_airing" "true")
+only_airing="true"
 
 # Filter for anime list with enriched data
 # Output format: title|progress|media_id|next_ep_num|airing_at
@@ -46,6 +46,13 @@ else
     | "\(.media.title.romaji)|\(.progress)|\(.media.id)|\(.media.nextAiringEpisode.episode // "null")|\(.media.nextAiringEpisode.airingAt // "null")"
   ')
 fi
+
+# Debug: show what was fetched
+echo "DEBUG: Fetched anime from AniList (only_airing=$only_airing):"
+echo "$watch_list" | while IFS="|" read -r title progress media_id next_ep airing; do
+  echo "  - $title (progress: $progress, next_ep: $next_ep)"
+done
+echo ""
 
 [[ -z "$watch_list" ]] && {
   notify-send "No anime to watch"

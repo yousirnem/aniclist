@@ -73,10 +73,10 @@ while [[ $i -lt ${#args[@]} ]]; do
   ((++i))
 done
 
-# If no choice made via args, ask via rofi
+# If no choice made via args, ask via wofi
 if [[ -z "$choice" ]]; then
   options="Search\nRecommendations\nCurrent Season\nUpcoming Season"
-  choice=$(echo -e "$options" | rofi -dmenu -i -p "Choose an option")
+  choice=$(echo -e "$options" | wofi --dmenu --insensitive --prompt "Choose an option")
 fi
 
 [ -z "$choice" ] && exit 0
@@ -108,7 +108,7 @@ fi
 if [[ "$choice" == "Search" ]]; then
   # If search term was not provided in arguments
   if [[ -z "$search" && -z "$year" && -z "$season" && -z "$genre" && -z "$format" ]]; then
-    search=$(rofi -dmenu -i -p "Search anime")
+    search=$(wofi --dmenu --insensitive --prompt "Search anime")
     [ -z "$search" ] && exit 0
   fi
 
@@ -190,7 +190,7 @@ fi
 if [ "$count" -eq 1 ] && [[ -n "$search" || -n "$year" || -n "$season" || -n "$genre" || -n "$format" ]]; then
   choice="${results[0]}"
 else
-  choice=$(printf "%s\n" "${results[@]}" | rofi -dmenu -i -p "Choose anime")
+  choice=$(printf "%s\n" "${results[@]}" | wofi --dmenu --insensitive --prompt "Choose anime")
   [ -z "$choice" ] && exit 0
 fi
 

@@ -30,12 +30,12 @@ exception_add() {
 
     # Interactive mode when args are missing
     if [[ -z "$anilist_key" ]]; then
-        anilist_key=$(rofi -dmenu -lines 0 -p "AniList title or ID (key)")
+        anilist_key=$(wofi --dmenu --prompt "AniList title or ID (key)")
         [[ -z "$anilist_key" ]] && exit 0
     fi
 
     if [[ -z "$anicli_val" ]]; then
-        anicli_val=$(rofi -dmenu -lines 0 -p "ani-cli search term for '$anilist_key'")
+        anicli_val=$(wofi --dmenu --prompt "ani-cli search term for '$anilist_key'")
         [[ -z "$anicli_val" ]] && exit 0
     fi
 
@@ -60,8 +60,8 @@ exception_remove() {
     local key="${1:-}"
 
     if [[ -z "$key" ]]; then
-        # Interactive: pick from existing entries via rofi
-        key=$(cat "$EXCEPTIONS_FILE" | rofi -dmenu -i -p "Select exception to remove")
+        # Interactive: pick from existing entries via wofi
+        key=$(cat "$EXCEPTIONS_FILE" | wofi --dmenu --insensitive --prompt "Select exception to remove")
         [[ -z "$key" ]] && exit 0
         # Strip the value part if the user selected a full "key|value" line
         key="${key%%|*}"

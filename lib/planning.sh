@@ -14,7 +14,7 @@ fi
 USERNAME=$(< "$USER_FILE") # AniList username
 
 # Choose between Serie, Movie and Random
-choice=$(printf "Serie\nMovie\nRandom" | rofi -dmenu -i -p "Choose")
+choice=$(printf "Serie\nMovie\nRandom" | wofi --dmenu --insensitive --prompt "Choose")
 [[ -z "$choice" ]] && exit 0
 
 notify -u low "Looking Planning List..."
@@ -39,7 +39,7 @@ if [[ "$choice" == "Serie" ]]; then
 
   [[ -z "$list" ]] && notify -u low "Nothing in Planning (min score: $min_score)" && exit 0
 
-  selection=$(printf '%s\n' "$list" | rofi -dmenu -i -p "Serie")
+  selection=$(printf '%s\n' "$list" | wofi --dmenu --insensitive --prompt "Serie")
   [[ -z "$selection" ]] && exit 0
   
   anime_name="${selection%%|*}"
@@ -57,7 +57,7 @@ elif [[ "$choice" == "Movie" ]]; then
 
   [[ -z "$list" ]] && notify -u low "No Movie in Planning (min score: $min_score)" && exit 0
 
-  selection=$(printf '%s\n' "$list" | rofi -dmenu -i -p "Movie")
+  selection=$(printf '%s\n' "$list" | wofi --dmenu --insensitive --prompt "Movie")
   [[ -z "$selection" ]] && exit 0
   
   anime_name="${selection%%|*}"
@@ -91,7 +91,7 @@ notify -u low "▶️ $anime_name"
 if [[ "$choice" == "Movie" ]]; then
   ani-cli "$search_name" --no-detach --exit-after-play -S 1
 else
-  ani-cli "$search_name" --rofi --no-detach --exit-after-play
+  ani-cli "$search_name" --dmenu --no-detach --exit-after-play
 fi
 
 # Move from planning to watching AFTER playback

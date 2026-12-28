@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 
-## Add still watching cap 
-
 set -euo pipefail
 
 export LOG_SOURCE="binge"
@@ -32,6 +30,7 @@ mark_completed() {
 }
 
 # Main Binge Loop (allows returning to selection)
+_binge_stopped=0
 while true; do
   # Get list of anime to binge
   query=$(get_binge_query)
@@ -41,12 +40,13 @@ while true; do
     exit 0
   fi
 
-  # Parse anime list
+  # Parse anime list — only FINISHED anime where you're behind
   anime_list=$(echo "$response" | jq -r '
     .data.MediaListCollection.lists[]
     | select(.name == "Watching")
     | .entries[]
     | select(.media.status == "FINISHED")
+    | select(.progress < (.media.episodes // 0))
     | "\(.media.title.romaji)|\(.progress)|\(.media.episodes // 0)|\(.media.id)|\(
         .media.relations.edges
         | map(select(.relationType=="SEQUEL" and (.node.status=="FINISHED" or .node.status=="RELEASING")))
@@ -78,7 +78,7 @@ while true; do
   fi
 
   [[ -z "$choice" ]] && break
-  
+
   # Parse choice
   IFS='|' read -r anime current total media_id sequel sequel_id <<< "$choice"
 
@@ -104,7 +104,6 @@ while true; do
       if [[ -n "$sequel" ]]; then
         next_choice=$(printf "Yes\nNo" | menu "Continue with $sequel?")
         if [[ "$next_choice" == "Yes" ]]; then
-          # Add sequel to CURRENT so the outer loop re-fetch finds it
           if [[ -n "$sequel_id" ]]; then
             local_mutation=$(get_save_media_list_entry_mutation)
             local_vars=$(jq -n --argjson mediaId "$sequel_id" '{mediaId: $mediaId, status: "CURRENT"}')
@@ -121,12 +120,10 @@ while true; do
       break
     fi
 
-    # Automatically target the next unwatched episode
     target_ep="$next"
 
-    # Apply naming exceptions (automated step 2)
+    # Apply naming exceptions
     search_term=$(map_name "$media_id" "to_ani_cli" | tr -d '\r\n')
-
     if [[ -z "$search_term" || "$search_term" == "$media_id" ]]; then
       if [[ "$anime" == *": "* ]]; then
         search_term="${anime#*: }"
@@ -139,21 +136,18 @@ while true; do
     # Parse selection index if provided (e.g., "Anime Name:2")
     selection="1"
     if [[ "$search_term" =~ :([0-9]+)$ ]]; then
-        selection="${BASH_REMATCH[1]}"
-        search_term="${search_term%:*}"
+      selection="${BASH_REMATCH[1]}"
+      search_term="${search_term%:*}"
     fi
 
-    # Play next episode with ani-cli
     echo "🎬 Playing $anime episode $target_ep (Search: $search_term, Selection: $selection)"
     echo "🎬 Playing $anime episode $target_ep" >> "$LOG_FILE"
-    
-    # Export metadata for MPV scripts
+
     export ANICLIST_ID="$media_id"
     export ANICLIST_EPISODE="$target_ep"
     export ANICLIST_NAME="$anime"
     export ANICLIST_BINGE_MODE="1"
 
-    # Build ani-cli arguments cleanly as an array so multi-word titles stay intact
     ani_args=(
       "$search_term"
       -S "$selection"
@@ -165,45 +159,39 @@ while true; do
     echo "🚀 Command: $ANI_CLI ${ani_args[*]}"
     echo "🚀 Command: $ANI_CLI ${ani_args[*]}" >> "$LOG_FILE"
 
-    ani_tmp=$(mktemp)
-    "$ANI_CLI" "${ani_args[@]}" 2>&1 | tee "$ani_tmp" || true
-    ani_exit="${PIPESTATUS[0]}"
-    ani_output=$(< "$ani_tmp")
-    rm -f "$ani_tmp"
+    # Run ani-cli directly — no pipe, so it blocks until mpv fully exits
+    set +e
+    "$ANI_CLI" "${ani_args[@]}"
+    ani_exit=$?
+    set -e
 
-    # Fallback: if auto-match hits Invalid episode!, open interactive picker without -S or -e.
-    if echo "$ani_output" | grep -q "Invalid episode!"; then
-      echo "⚠️ Episode $target_ep invalid for '$search_term' — falling back to interactive $MENU picker" >> "$LOG_FILE"
-      notify -u normal "⚠️ $anime" "Ep $target_ep not found on auto-match. Pick the show and episode $target_ep manually."
+    echo "ani-cli exit code: $ani_exit" >> "$LOG_FILE"
 
-      if [[ "$MENU" == "wofi" ]]; then
-        ANI_CLI_EXTERNAL_MENU=1 "$ANI_CLI" --rofi --no-detach --exit-after-play "$search_term" || true
-      else
-        "$ANI_CLI" --rofi --no-detach --exit-after-play "$search_term"
-      fi
-      ani_exit=$?
+    # Give mpv lua shutdown 2 seconds to write stop_binge
+    sleep 2
+
+    # Check if user quit before episode finished
+    if [[ -f "$CACHE_DIR/stop_binge" ]]; then
+      rm -f "$CACHE_DIR/stop_binge"
+      notify-send "Binge stopped"
+      echo "Binge stopped by user at $anime ep $target_ep" >> "$LOG_FILE"
+      _binge_stopped=1
+      break
     fi
 
-    # Catch both non-zero exit codes and ani-cli's 0-exit "No results found!" message
-    if (( ani_exit != 0 )) || echo "$ani_output" | grep -qE "No results found|Nothing found"; then
-      echo "⚠️ Failed to play episode $target_ep (exit $ani_exit)" >> "$LOG_FILE"
-      echo "⚠️ ani-cli output: $ani_output" >> "$LOG_FILE"
-      notify -u normal "⚠️ $anime" "Playback failed or no results found for '$search_term' (ep $target_ep)"
+    # Non-zero exit = playback error (title not found, no sources, etc.)
+    if (( ani_exit != 0 )); then
+      echo "⚠️ Playback failed for $anime ep $target_ep (exit $ani_exit)" >> "$LOG_FILE"
+      notify-send "⚠️ Playback failed" "$anime ep $target_ep"
       sleep 2
       break
     fi
 
-    # Stop binge if user quits mid-episode
-    if [[ -f "$CACHE_DIR/stop_binge" ]]; then
-      notify -u low "Binge stopped"
-      exit 0
-    fi
-
-    # Update AniList progress directly
+    # Episode finished naturally (exit 0 AND no stop_binge) — update progress
     echo "📡 Updating AniList progress: $anime ep $target_ep" >> "$LOG_FILE"
     bash "$LIB_DIR/update.sh" "$anime" "$target_ep" "$media_id"
-
-    # Update current progress for next iteration
     current="$target_ep"
   done
+
+  [[ $_binge_stopped -eq 1 ]] && break
 done

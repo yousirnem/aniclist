@@ -24,7 +24,7 @@ REDIRECT_URI="${ANICLIST_REDIRECT_URI:-${REDIRECT_URI:-}}"
 # User data paths — always inside $HOME
 # ---------------------------------------------------------------------------
 DATA_DIR="$HOME/.local/share/aniclist/data"
-CACHE_DIR="$HOME/.cache/aniclist"
+CACHE_DIR="$HOME/.local/share/aniclist/cache"
 LOGS_DIR="$HOME/.local/share/aniclist/logs"
 
 # ---------------------------------------------------------------------------
@@ -43,20 +43,10 @@ ANI_SKIP="ani-skip"
 MPV="mpv"
 MENU="${MENU:-wofi}"
 
-# Generic menu wrapper (supports wofi and rofi)
+# Generic menu wrapper
 menu() {
     local prompt="${1:-Select}"
-    case "$MENU" in
-        wofi)
-            wofi --dmenu --insensitive --prompt "$prompt"
-            ;;
-        rofi)
-            rofi -dmenu -i -p "$prompt"
-            ;;
-        *)
-            "$MENU" --dmenu --prompt "$prompt"
-            ;;
-    esac
+    wofi --dmenu --insensitive --prompt "$prompt"
 }
 
 # ---------------------------------------------------------------------------
@@ -69,6 +59,13 @@ SETTINGS_FILE="$DATA_DIR/settings.json"
 LOG_FILE="$LOGS_DIR/aniclist.log"
 NEXT_RELEASE_CHECK_FILE="$CACHE_DIR/next_release_check.ts"
 AIRING_DATA_CACHE_FILE="$CACHE_DIR/airing_data.json"
+
+# ---------------------------------------------------------------------------
+# Aniclist App 
+# ---------------------------------------------------------------------------
+CLIENT_ID="28922"
+CLIENT_SECRET="D0sMSXRRCCNHw59aedmO0KigL4vsbG6QjNwi8I0r"
+REDIRECT_URI="peace"
 
 # ---------------------------------------------------------------------------
 # Unified logging helper — all scripts use this so every entry goes to one file.

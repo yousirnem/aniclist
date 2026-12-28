@@ -99,7 +99,7 @@ if [[ $# -ge 1 && "$1" =~ ^[0-9]+$ ]]; then
   media_id="$1"
   anime_name="${2:-Anime}"
 
-  score_input=$(rofi -dmenu -i -p "$anime_name — $score_prompt" -no-custom)
+  score_input=$(wofi --dmenu --insensitive --prompt "$anime_name — $score_prompt")
   [[ -z "$score_input" ]] && exit 0
 
   [[ "$score_input" =~ $score_regex ]] || {
@@ -132,7 +132,7 @@ mode="${2:-pending}" # If called via anilist score recheck, $2 is recheck
 
 if [[ "$mode" == "pending" ]]; then
   # Ask if user wants to recheck all
-  choice=$(printf "Pending\nAll" | rofi -dmenu -i -p "Rate which anime?")
+  choice=$(printf "Pending\nAll" | wofi --dmenu --insensitive --prompt "Rate which anime?")
   if [[ "$choice" == "All" ]]; then
     mode="all"
   elif [[ -z "$choice" ]]; then
@@ -179,8 +179,7 @@ while IFS= read -r entry; do
 
   score_input=$(
     printf "\n" |
-      rofi -dmenu -location 2 -i -p "$anime_name (Current: $current_score) — $score_prompt" \
-        -theme-str 'window { height: 120px; } listview { lines: 1; }'
+      wofi --dmenu --insensitive --prompt "$anime_name (Current: $current_score) — $score_prompt"
   )
 
   [[ -z "$score_input" ]] && continue

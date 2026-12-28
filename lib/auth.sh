@@ -1,124 +1,94 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${SCRIPT_DIR}/config.sh"
-source "${SCRIPT_DIR}/utils.sh"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/config.sh"
+source "$SCRIPT_DIR/utils.sh"
 
-# ---------------------------------------------------------------------------
-# Credentials check — guide the user to create their config file first
-# ---------------------------------------------------------------------------
-_print_credentials_guide() {
-    cat >&2 <<'EOF'
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  AniList CLI — first-run setup
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-You need to create an AniList API client and add your credentials
-to:  ~/.config/aniclist/config.sh
-
-Steps:
-  1. Go to https://anilist.co/settings/developer
-  2. Click "Create New Client"
-  3. Set the redirect URI to exactly:  peace
-     (or any value — it just needs to match what you put in the
-      config file below)
-  4. Copy the Client ID and Client Secret shown after saving.
-
-Then create the file:
-
-  mkdir -p ~/.config/aniclist
-  cat > ~/.config/aniclist/config.sh << 'CONF'
-CLIENT_ID="your_client_id_here"
-CLIENT_SECRET="your_client_secret_here"
-REDIRECT_URI="peace"
-CONF
-  chmod 600 ~/.config/aniclist/config.sh
-
-Then run:  aniclist auth
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-EOF
+notify() {
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send "$@" || true
+  fi
 }
 
-if [[ -z "${CLIENT_ID:-}" || -z "${CLIENT_SECRET:-}" || -z "${REDIRECT_URI:-}" ]]; then
-    _print_credentials_guide
-    exit 1
-fi
-
-# ---------------------------------------------------------------------------
-# Auth flow
-# ---------------------------------------------------------------------------
+# Check if access token exists
 ACCESS_TOKEN=""
 if [[ -s "$TOKEN_FILE" ]]; then
-    ACCESS_TOKEN="$(<"$TOKEN_FILE")"
+  ACCESS_TOKEN="$(<"$TOKEN_FILE")"
 fi
 
 if [[ -z "$ACCESS_TOKEN" ]]; then
-    CODE=""
+  AUTH_URL="https://anilist.co/api/v2/oauth/authorize?client_id=$CLIENT_ID&redirect_uri=$REDIRECT_URI&response_type=code"
 
-    AUTH_URL="https://anilist.co/api/v2/oauth/authorize?client_id=${CLIENT_ID}&redirect_uri=${REDIRECT_URI}&response_type=code"
+  notify "Open AniList auth URL in your browser"
+  echo "Open this URL in your browser:"
+  echo "  $AUTH_URL"
 
-    notify "Copy the URL" "$AUTH_URL"
-    echo "$AUTH_URL"
+  if command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$AUTH_URL" >/dev/null 2>&1 &
+  elif command -v open >/dev/null 2>&1; then
+    open "$AUTH_URL" >/dev/null 2>&1 &
+  fi
 
-    if command -v xdg-open >/dev/null 2>&1; then
-        xdg-open "$AUTH_URL" >/dev/null 2>&1 &
-    elif command -v open >/dev/null 2>&1; then
-        open "$AUTH_URL" >/dev/null 2>&1 &
-    fi
-    sleep 10
+  echo ""
+  read -r -p "Paste the authorization code (or full redirect URL): " INPUT
 
-    URL="$(prompt_url)"
-    if [[ -z "$URL" ]]; then
-        echo "❌ No URL provided" >&2
-        exit 1
-    fi
+  if [[ -z "$INPUT" ]]; then
+    echo "❌ No code provided. Aborting."
+    exit 1
+  fi
 
-    CODE="${URL#*code=}"
+  if [[ "$INPUT" == *"code="* ]]; then
+    CODE="${INPUT#*code=}"
     CODE="${CODE%%&*}"
+  else
+    CODE="$INPUT"
+  fi
 
-    if [[ -z "$CODE" ]]; then
-        echo "❌ No code found in URL. Aborting." >&2
-        exit 1
+  if [[ -z "$CODE" ]]; then
+    echo "❌ Could not extract authorization code. Aborting."
+    exit 1
+  fi
+
+  echo "⏳ Requesting access token..."
+
+  # Request access token from AniList
+  RESPONSE=$(curl -sS -X POST https://anilist.co/api/v2/oauth/token \
+    -H "Content-Type: application/json" \
+    -H "Accept: application/json" \
+    -d "$(jq -n \
+      --arg grant_type "authorization_code" \
+      --arg client_id "$CLIENT_ID" \
+      --arg client_secret "$CLIENT_SECRET" \
+      --arg redirect_uri "$REDIRECT_URI" \
+      --arg code "$CODE" \
+      '{grant_type: $grant_type, client_id: $client_id, client_secret: $client_secret, redirect_uri: $redirect_uri, code: $code}')")
+
+  ACCESS_TOKEN=$(jq -r '.access_token // empty' <<<"$RESPONSE")
+
+  # Save access token if successful
+  if [[ -n "$ACCESS_TOKEN" ]]; then
+    mkdir -p "$(dirname -- "$TOKEN_FILE")"
+    printf '%s\n' "$ACCESS_TOKEN" >"$TOKEN_FILE"
+    chmod 600 "$TOKEN_FILE"
+    echo "✅ Access token saved"
+
+    NAME_RESPONSE=$(curl -sS -X POST https://graphql.anilist.co \
+      -H "Authorization: Bearer $ACCESS_TOKEN" \
+      -H "Content-Type: application/json" \
+      --data-raw '{"query":"{ Viewer { id name } }"}')
+
+    if jq -e '.data.Viewer.id' >/dev/null <<<"$NAME_RESPONSE"; then
+      USERNAME=$(jq -r '.data.Viewer.name' <<<"$NAME_RESPONSE")
+      notify "✅ logged in as $USERNAME"
+      mkdir -p "$(dirname -- "$USER_FILE")"
+      printf '%s\n' "$USERNAME" >"$USER_FILE"
+      chmod 600 "$USER_FILE"
+      echo "✅ Logged in as $USERNAME"
     fi
-
-    echo "⏳ Requesting access token..."
-
-    RESPONSE=$(curl -s -X POST https://anilist.co/api/v2/oauth/token \
-        -H "Content-Type: application/json" \
-        -H "Accept: application/json" \
-        -d '{
-          "grant_type": "authorization_code",
-          "client_id":     "'"${CLIENT_ID}"'",
-          "client_secret": "'"${CLIENT_SECRET}"'",
-          "redirect_uri":  "'"${REDIRECT_URI}"'",
-          "code":          "'"${CODE}"'"
-        }')
-
-    ACCESS_TOKEN=$(echo "$RESPONSE" | jq -r '.access_token')
-
-    if [[ "$ACCESS_TOKEN" != "null" && -n "$ACCESS_TOKEN" ]]; then
-        mkdir -p "$DATA_DIR"
-        echo "$ACCESS_TOKEN" > "$TOKEN_FILE"
-        chmod 600 "$TOKEN_FILE"
-        echo "✅ Access token saved"
-
-        NAME_RESPONSE=$(curl -s -X POST https://graphql.anilist.co \
-            -H "Authorization: Bearer $ACCESS_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data-raw '{"query":"{ Viewer { id name } }"}')
-
-        if echo "$NAME_RESPONSE" | jq -e '.data.Viewer.id' >/dev/null; then
-            USERNAME=$(jq -r '.data.Viewer.name' <<<"$NAME_RESPONSE")
-            notify "✅ Logged in as $USERNAME"
-            echo "$USERNAME" > "$USER_FILE"
-            chmod 600 "$USER_FILE"
-        fi
-    else
-        echo "❌ Failed to get access token" >&2
-        echo "$RESPONSE" | jq >&2
-        exit 1
-    fi
+  else
+    echo "❌ Failed to get access token"
+    jq . <<<"$RESPONSE" || printf '%s\n' "$RESPONSE"
+    exit 1
+  fi
 fi
